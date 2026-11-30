@@ -5,8 +5,11 @@ each list. A task is done when it is on `main` (commit and files stamp in the Do
 
 ## Waiting for Kev
 
-- **K75 (rest).** Re-run the combo hunt on his PC with fly-off on, after T81? Still open from K74: Gyro looks the
-  same with its shell on; side plates hide part of the outline (Popcorn, Wrecker); Blacksmith +7.4.
+- **K76. After the balance tune (30 Nov):** (a) run `tools\\rebalance.cmd` again (starts fresh, about 2.5 h); (b)
+  Gyro still loses to Angler and Whaler almost every time (hook and harpoon against a shell spinner, also before
+  next gen): leave as a hard counter? (c) level 4 beats level 3 in 64.6% here, a little above the 60-63 asked: keep?
+  (d) if Railgun comes out low, take out the last of its long shape? (e) then the combo hunt with fly-off on. Still
+  open from K74: Gyro looks the same with its shell on; side plates hide part of the outline; Blacksmith +7.4.
 - **Next-gen arena for Kev (30 Nov).** His words: "give me an arena with latest changes for me to easily check and
   highlight some fights to watch". One page that runs real next-gen fights in the browser (nextgen `612be8a`, files
   9c7c8261): ten picked fights with jump-to-the-moment buttons, and "pick your own":
@@ -283,14 +286,17 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## In progress
 
-- **T81. Balance tune after the re-measure (30 Nov, worker running).** Kev: "1 and 2 yes" to: (1) level 4 too close
-  to level 3 (a level up wins only 56%, was 63%): bring the five level-4 robots that dropped back up (Pogo 77 -> 66,
-  Trebuchet 77 -> 68, Railgun 77 -> 70, Orbiter 78 -> 72, Bricklayer 73 -> 67 vs the field); (2) the outliers:
-  Grandmaster (L3, 63 -> 75, as strong as a level 4) and Pincher (L2, 44 -> 57) down, Gyro up against its own level
-  (10% there; 51% vs the field). Use each robot's power dial / tuning first, shape second, never a new mechanic.
-  Done when measured here on a sample; then Kev re-runs `tools\\rebalance.cmd` for the true table.
-
 ## Done
+
+- **T81. Balance tune after the re-measure** (30 Nov, Kev: "1 and 2 yes"; in the game: BUILD 2.1 2026-11-30g, files
+  stamp f1f82cbb; next-gen-only levers, switch-off fights unchanged). Vs the field, before -> after (256 fights a
+  robot here, +-6): Pogo 66 -> 75 (casing holds longer: off in 56% -> 25%), Bricklayer 60 -> 74 (stack 37% -> 22%,
+  less wide), Trebuchet 68 -> 76 (less stretched, arm holds longer), Railgun 69 -> 72 (less long and narrow),
+  Orbiter 73 -> 76 (rotor lock 57% -> 16%), Grandmaster 78 -> 66 (next-gen-only power dial 0.88), Pincher 56 -> 51
+  (0.93), Gyro vs its own level 19 -> 27 (Yoyo's saw and Pincher's squeeze wear its shell slower; Angler and Whaler
+  still beat it almost always, as before next gen). Level 3 -> 4: 64.6% on 2,016 fights (Kev's run 56%). My checks:
+  fingerprint 470f6923, sync 89a95280, game-sim 2/2, mp-test OK desyncs 0 x3. The matchup table is stale for these
+  eight until Kev's second `tools\\rebalance.cmd` run.
 
 - **T80. Balance re-measure applied** (30 Nov; Kev ran `tools\\rebalance.cmd`: 354,816 fights in 2 h 29 min, 39.6 a
   second; results fetched from his folder, kept in `tools/damage-lab/rebalance/kev-2026-11-30/`). New matchup table in
