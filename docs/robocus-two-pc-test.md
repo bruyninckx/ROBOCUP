@@ -1,4 +1,4 @@
-# ROBOCUS 2.0: the two-PC online test (15 Nov 2026; brought up to date 22 Nov 2026, T64)
+# ROBOCUS 2.0: the two-PC online test (15 Nov 2026; brought up to date 22 Nov 2026, T64, and 30 Nov 2026, T77)
 
 Tool: `tools/mp-scenario/remote.js` (`tools\remote-host.cmd`, `tools\remote-join.cmd`, `tools\remote-setup.cmd`). Latest commit b1c210b.
 
@@ -62,6 +62,20 @@ page errors, all four logs on the host.
   waiting for ...", and you are back where you were.
 - Once, let the host pick "🤖 Let the AI play" for a player who left.
 - If you host and an invited team drops out: "👑 Who steps in?".
+
+**New since 30 Nov (next gen in the game, BUILD "tabletop 2.1 2026-11-30c"):** look at these on both PCs:
+- **A piece flying off.** Watch a few fights: about four robots in ten lose their own piece (Gyro its shell, Buzzkill one arm of
+  its bar, Scavenger its hopper, Tarantula legs). It should lie on the floor and look the same on both screens.
+- **The red tag on the card.** After such a fight the robot's card shows it without the piece and a red tag ("SHELL LOST").
+  Hover it: it says what the robot does without it. The first time, a 💡 tip "A piece flew off" points at it.
+- **Repairing it.** In Upkeep the zone shows broken ("⚔ WEAPON · SHELL LOST · FIX"). Repair it on the second PC (2 actions,
+  as any broken zone): the piece should be back on that robot's card on both PCs.
+- **Damage levels.** Robots get scuffed, dented and torn open as a fight goes on; the card and the zone tags say the level
+  ("DENTED"). Check both PCs show the same robot at the same level after a fight.
+- **The new shapes.** Bricklayer (wide), Hornet (narrow), Vertigo (wedge), Thwacker (round), Snapjaw (L), Buzzkill (T) and
+  Angler (fork). Note anything that looks odd, e.g. a robot that gets stuck on a wall.
+- The bookie's test fights use the new fights. Its formula (used when it has too few test fights) and the power map still come
+  from fights without lost pieces and new shapes (not measured again yet), so those can be a little off. Note fights that surprise you.
 
 **What to send back:**
 - The playtest log: on the **host**, the 📝 button in the log header, **⬇️ Download this game** (it holds the logs of every joined

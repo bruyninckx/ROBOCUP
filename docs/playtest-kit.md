@@ -1,6 +1,6 @@
 # ROBOCUS Playtest Kit (`docs/playtest-kit.md`)
 
-Share this page with friends before a session. Part 1 is the one-page note for friends (what it is, the address, joining, timers, what to do when something goes wrong); Part 2 is a quick feedback form to paste into Discord after a game. Kev's own two-PC checklist: `docs/robocus-two-pc-test.md`. Updated 22 Nov 2026 (T64).
+Share this page with friends before a session. Part 1 is the one-page note for friends (what it is, the address, joining, timers, what to do when something goes wrong); Part 2 is a quick feedback form to paste into Discord after a game. Kev's own two-PC checklist: `docs/robocus-two-pc-test.md`. Updated 22 Nov 2026 (T64); 30 Nov 2026 (T77: pieces that fly off, damage levels, body shapes).
 
 ---
 
@@ -27,6 +27,11 @@ you press **Done**; if you take long, the host can nudge you (🔔 "The host is 
 **Tips.** The first time something matters, a small 💡 tip points at it (the yellow note, the bookie's odds, part rarity, the
 trading floor...). Read it, click **Got it**, and it won't come back. **No more tips** stops them; the 💡 tips button at the top
 lists them all again.
+
+**New since 30 Nov.** Robots can lose a piece in a fight (Gyro its shell, Buzzkill one arm of its bar...). It lies on the
+floor and the robot fights differently without it. Afterwards its card shows a **red tag** naming the piece until you repair that
+zone in Upkeep (the price of a broken zone). Damage now shows on the robots: each zone goes new, scuffed, dented, torn open. Eight
+robots have a new body shape (Bricklayer wide, Hornet narrow, Snapjaw an L...).
 
 **When something goes wrong.**
 - **A red bar at the top** ("Old game files are loaded"): press **Ctrl+F5**. Still there: close the tab and open the link again.
