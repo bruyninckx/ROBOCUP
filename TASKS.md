@@ -5,6 +5,12 @@ each list. A task is done when it is on `main` (commit and files stamp in the Do
 
 ## Waiting for Kev
 
+- **K74. After all 33 shapes (30 Nov):** (a) run `tools\\rebalance.cmd` (about 3 h) and attach
+  `rebalance-results.json.gz` and `report.md`; (b) Tarantula about 12 points down: leave to the re-measure or widen
+  its back? (c) Gyro looks the same with its shell on: fine? (d) side plates along all wheels hide part of the
+  outline (Popcorn, Wrecker): fine? (e) Blacksmith +7.4 with the anvil: leave or trim? (f) Grandmaster is an oval
+  because a true disc won 10 points: keep?
+
 - **Next-gen arena for Kev (30 Nov).** His words: "give me an arena with latest changes for me to easily check and
   highlight some fights to watch". One page that runs real next-gen fights in the browser (nextgen `612be8a`, files
   9c7c8261): ten picked fights with jump-to-the-moment buttons, and "pick your own":
@@ -275,21 +281,18 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## In progress
 
-- **T78. New body shapes for the other 25 robots (30 Nov, workers running one after the other).** Kev: "start new body
-  shape for 25, don't change rules page, remeasure balance yes". T78a: Forklift, Mincer, Popcorn, Scythe, Wrecker,
-  Blacksmith, Corkscrew, Mauler, Gyro, Pincher, Whaler, Yoyo, Gaucho. T78b: Grandmaster, Hydra, Scavenger, Slingshot,
-  Tarantula, Jukebox, Lodestone, Orbiter, Pogo, Railgun, Rotisserie, Trebuchet. Start from the proposal in
-  `docs/robocus-body-shapes.md`, but with more variety than nine round ones. Same rules as T75: real in the fight,
-  same weight and weapon, a soft spot each, no robot moves more than about 8 points. The rules page stays as it is.
-  T78a DONE and in the game (BUILD 2.1 2026-11-30d, files stamp 9bf434d7): Forklift stepped, Mincer U open at the
-  front, Popcorn hexagon, Scythe asymmetric, Wrecker cross, Blacksmith anvil, Corkscrew bullet, Mauler diamond, Gyro
-  round inside its shell, Pincher H, Whaler boat, Yoyo drum, Gaucho arrow with rear wings. Win change per robot (256
-  fights each way): -3.1 to +7.4, all inside 8 (Blacksmith +7.4, Pincher +5.5, Mincer +4.3; first run had Gaucho -18.8
-  and Pincher +10.2: tuned by shape only). Rest of the field: Tarantula -5.5 (watch in the re-measure). My checks:
-  fingerprint 470f6923, sync 89a95280, game-sim 2/2, mp-test OK desyncs 0 x3. T78b running. Questions for Kev: Gyro
-  looks the same with its shell on: fine? side plates along all wheels hide some of the outline (Popcorn, Wrecker):
-  fine? Blacksmith +7.4: leave or trim?
 ## Done
+
+- **T78. New body shapes for the other 25 robots** (30 Nov, Kev: "start new body shape for 25, don't change rules
+  page, remeasure balance yes"; in the game: BUILD 2.1 2026-11-30e, files stamp 27403a1d). All 33 robots now have
+  their own shape (Thumper stays the square reference); table of all 33 in `docs/robocus-body-shapes.md`. T78a (13):
+  win change -3.1 to +7.4. T78b (12): Grandmaster oval +0.8, Orbiter notched coin -2.3, Hydra wide -2.3, Lodestone
+  horseshoe -1.6, Scavenger L -7.0, Slingshot narrow -2.7, Railgun long -1.2, Tarantula hexagon across -6.3, Jukebox
+  arch -2.0, Pogo cross -5.5, Rotisserie H +4.3, Trebuchet long wedge -0.8 (256 fights each way; five tuned by shape
+  after a first run: Trebuchet -14.8, Scavenger -14.5, Grandmaster +9.8, Rotisserie +9.0, Slingshot -8.6). Tarantula
+  is now about 12 points below where it stood before body shapes (its own shape -6.3 plus -5.5 from batch A). My
+  checks after each merge: fingerprint 470f6923, sync 89a95280, game-sim 2/2, mp-test OK desyncs 0 x3. rules.html
+  not touched. NEXT: Kev runs `tools\\rebalance.cmd`.
 
 - **T79. Balance re-measure tool for Kev's PC** (30 Nov; merged, tools only, files stamp unchanged 783275c5).
   `tools\\rebalance.cmd` (double-click): all 33 robots against each other with the game's own next-gen options, 924
