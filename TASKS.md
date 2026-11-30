@@ -276,6 +276,13 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## In progress
 
+- **T77. After next gen went in: the tips check that fails some runs, and the players' texts (30 Nov, worker
+  running).** (1) `tools/mp-scenario/tips.js` part 6, "bookie tip shows in bets", passes only some runs since the
+  next-gen work: find out whether a box really stays open in Bets for a player (a game fault) or only the bot game of
+  the test gets stuck, and fix whichever it is. (2) Bring the rules page, rulebook, playtest kit, two-PC test doc and
+  the mates page up to date with what players now see: parts fly off, lost pieces on the card, damage levels, body
+  shapes, the repair. Kev's words: "looks very good, put it in".
+
 ## Done
 
 - **T76. Next gen put into the real game** (30 Nov, Kev: "looks very good, put it in"; asked which, he chose "Yes,
