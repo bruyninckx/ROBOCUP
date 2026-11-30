@@ -4876,7 +4876,8 @@
     // out). Left: a bare gold flywheel on the blue base, lighter (5 kg for 11) and spun faster, but smaller, without teeth and out of
     // true (it wobbles): quicker, softer hits. The shell lies on the floor as a big bump.
     Gyro: { weapon: 'shell', label: 'Shell', pool: 130, warn: 0.6, flyR: 0.8, flyM: 5, spinK: 1.35, sharp: 1.15, wob: 0.3,
-      feed: (R, q, h) => q === R.shell && !h.inner ? 1 : 0, watch: R => R.shell,
+      grindK: 1, grind: ['yoyo', 'clapper'],   // T81: a slow bite or squeeze on the spinning shell (Yoyo's saw on its cable, Pincher's arms) loosens its bearing grindK as much as a blow
+      feed(R, q, h) { return q === R.shell && !h.inner ? (this.grind.includes(h.cause) ? this.grindK : 1) : 0; }, watch: R => R.shell,
       bend(S, R) { const q = R.shell; if (!q || !q.attached) return; q.state = 'loose'; const p = q.body.getPosition(); callout(S, 'SHELL LOOSE!', p.x, p.y, false); say(S, `${R.name}: the shell rattles on its bearing`, R.id); },
       pop(S, R, h, floor) {
         const q = R.shell, b = R.body; if (!q || !q.attached) return [];
