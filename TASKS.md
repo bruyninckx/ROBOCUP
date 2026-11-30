@@ -281,12 +281,18 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
   Tarantula, Jukebox, Lodestone, Orbiter, Pogo, Railgun, Rotisserie, Trebuchet. Start from the proposal in
   `docs/robocus-body-shapes.md`, but with more variety than nine round ones. Same rules as T75: real in the fight,
   same weight and weapon, a soft spot each, no robot moves more than about 8 points. The rules page stays as it is.
-- **T79. Balance re-measure with next gen on, as a run for Kev's PC (30 Nov, worker preparing the tool).** A
-  double-click `tools\\*.cmd` like the combo hunt that fights the whole matchup table again with parts that fly off,
-  damage levels and the new shapes, and writes the files the bookie's formula odds and the power map read. Kev runs it
-  AFTER T78 is in (shapes change the fights), sends the result, and it is applied like the combo hunt.
-
 ## Done
+
+- **T79. Balance re-measure tool for Kev's PC** (30 Nov; merged, tools only, files stamp unchanged 783275c5).
+  `tools\\rebalance.cmd` (double-click): all 33 robots against each other with the game's own next-gen options, 924
+  pairs (open floor all pairs; saws, killbox, cage, ice same-level pairs), 384 fights a pair = 354,816 fights, about
+  3 hours on his PC (estimate, not timed there), stop and restart safe (proved here on a 608-fight slice: identical
+  to an uninterrupted run), writes only `rebalance-results\\`, ends with two files to send
+  (`rebalance-results.json.gz`, `report.md`). `rebalance-report.js` compares old and new table; `rebalance-apply.js`
+  (for the orchestrator) writes `matrix-data.json` and rebuilds. Refreshes everything that reads the matchup table
+  (bookie formula odds, counter tags, power map, AI choices). NOT refreshed: the combo-hunt tables (PART_FIT, EPIC,
+  TRIPLE: the hunt still fights without fly-off), the lost-piece costs, the wear and arena tables: list in
+  `docs/robocus-rebalance.md`. Not tested: the .cmd on Windows. WAITS: Kev runs it after T78 (all shapes) is in.
 
 - **T77. After next gen went in: the tips check, and the players' texts** (30 Nov; merged, files stamp unchanged
   783275c5: no game file touched). The failing "bookie tip shows in bets" check was the TEST's bot, not the game: it
