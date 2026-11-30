@@ -257,6 +257,19 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## In progress
 
+- **T74. Damage you can read at a glance: four visual levels (30 Nov, worker running, `nextgen` only).** Kev's words:
+  "for the damage model, can you think of a level-type visual destruction system, where robots get damaged
+  progressivly visually obvious". Concept sheet sent to Kev (source `tools/flyoff-page/concepts/`). Goal: every robot
+  is drawn in clear steps as it takes damage, per zone (drive, weapon, body), driven by the health and wear the engine
+  already has: level 0 new, 1 scuffed (scratches, paint off), 2 dented (crumpled corners, open seams, sparks), 3 torn
+  open (a panel on the floor, insides showing, smoke, a track off), wreck when counted out. Level 3 is where the
+  robot's own breakaway piece comes off (one system with T67-T73). Drawing first: no change to who wins unless said.
+- **T75. Different body shapes, first eight robots (30 Nov, after T74, same worker, `nextgen` only).** Kev's words:
+  "perhaps also try to change the current robots slightly by changing their shapes, some L shape, some rectangular,
+  narrow, wide etc etc, to have more differentation". Goal: a try on eight robots, one per shape (square stays, wide,
+  narrow, L, wedge, T, fork, round): the shape is real in the fight (collision outline, weight spread, tracks), drawn
+  to match, each with its own soft spot. Numbers before/after per robot. The other 25 wait for Kev's look.
+
 ## Done
 
 - **T72 + T73. Buzzkill's lopsided bar; lost pieces in the next-gen GAME (card and garage)** (28 Nov; NEXT GEN ONLY:
