@@ -32,7 +32,8 @@ const OUT = process.argv[2] || '/home/claude/out', MODE = process.argv[3] || 'ro
     const pairs = [['Mauler', 'Whaler'], ['Pincher', 'Thumper'], ['Hydra', 'Buzzkill'], ['Gyro', 'Bricklayer'], ['Forklift', 'Vertigo'], ['Corkscrew', 'Popcorn'], ['Trebuchet', 'Mincer'], ['Snapjaw', 'Orbiter'], ['Scythe', 'Railgun'], ['Lodestone', 'Wrecker']];
     let n = 0;
     for (const w of want) {
-      const f = await p.evaluate(([w, pairs, perf]) => { const L = window.DamageLab, LU = window.Lineup;
+      const pe = process.env.PERF && MODE === 'perf' ? process.env.PERF.split(',') : null;   // PERF=a,b,seed,t: a moment found in node (tools/damage-lab/dmglevels.js output), the search here is slow
+      const f = pe ? { a: pe[0], b: pe[1], seed: +pe[2], t: +pe[3] } : await p.evaluate(([w, pairs, perf]) => { const L = window.DamageLab, LU = window.Lineup;
         for (const [a, b] of pairs) for (let seed = 1; seed < 40; seed++) { const S = L.create({ a: LU.build(a), b: LU.build(b), seed, arena: 'open', flyoff: true, countdown: 0 }); let k = 0;
           while (!S.over && S.t < 120) { L.step(S); S.fx.length = 0; if (++k % 60) continue; const [A, B] = S.robots, la = L.dmgLevels(A), lb = L.dmgLevels(B);
             if (A.flipped || B.flipped) continue;
@@ -53,12 +54,12 @@ const OUT = process.argv[2] || '/home/claude/out', MODE = process.argv[3] || 'ro
       }, f);
       await p.waitForTimeout(400);
       if (MODE === 'perf') {
-        const ms = await p.evaluate(async () => { const V = window.RobocusView.V, raf = window.requestAnimationFrame.bind(window); const out = {};
-          for (const off of [true, false, true, false]) { V.dmgOff = off; const d = []; await new Promise(res => { const orig = window.requestAnimationFrame; window.requestAnimationFrame = cb => raf(t => { const t0 = performance.now(); cb(t); d.push(performance.now() - t0); if (d.length >= 240) { window.requestAnimationFrame = orig; res(); } }); });
+        const ms = await p.evaluate(() => { const VW = window.RobocusView, V = VW.V, out = {};   // draw() timed directly: 300 frames each way, three rounds
+          for (let round = 0; round < 3; round++) for (const off of [true, false]) { V.dmgOff = off; const d = []; for (let k = 0; k < 300; k++) { const t0 = performance.now(); VW.drawFrame(); d.push(performance.now() - t0); }
             d.sort((a, b) => a - b); (out[off ? 'without' : 'with'] = out[off ? 'without' : 'with'] || []).push({ median: +d[d.length >> 1].toFixed(2), p90: +d[Math.floor(d.length * 0.9)].toFixed(2), mean: +(d.reduce((a, x) => a + x, 0) / d.length).toFixed(2) }); }
           V.dmgOff = false; return out; });
         console.log('perf scene: ' + f.a + ' vs ' + f.b + ' seed ' + f.seed + ' t ' + box.t.toFixed(1) + ' · ' + box.lv.join(' · '));
-        console.log('ms per frame (frame() incl. drawing, paused, 240 frames each, two rounds): ' + JSON.stringify(ms));
+        console.log('ms per frame (draw() of the whole fight view, 300 frames each way, three rounds): ' + JSON.stringify(ms));
         const cv = box.cv; await p.screenshot({ path: `${OUT}/${TAG}-perf-scene.png`, clip: { x: cv.x, y: cv.y, width: cv.w, height: cv.h } });
       } else {
         const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), cv = box.cv, x = cl(box.x, cv.x, cv.x + cv.w - 50), y = cl(box.y, cv.y, cv.y + cv.h - 50);

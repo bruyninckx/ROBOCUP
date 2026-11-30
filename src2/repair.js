@@ -35,6 +35,7 @@
     if (w.marks) marksIn(R, Z);
     const pc = pieceOf(R); if (pc) { const z = Z[pc.zone]; z.piece = pc; z.broken = true; z.lost.push(pc.tag); }   // T73: a piece that flew off in a fight and is not repaired yet
     for (const z of Object.values(Z)) z.damaged = z.broken || z.f < BAD;   // Kev, 21 Nov (T41): a mark alone does not count as damage (shown, optional to repair)
+    if (L.dmgLevels) { const lv = L.dmgLevels(R); for (const z of Object.values(Z)) { z.lv = lv[z.key] || 0; z.lvWord = L.DMG_WORD[z.lv]; } }   // T74 (next gen): how the zone looks, 0 new .. 3 torn open (the card names it)
     return Z;
   }
   /* T41 (Kev, 21 Nov: "keep bend until repair"): wear marks (bends, warps, cracks, saw grooves; engine wearOf marks) stay until
