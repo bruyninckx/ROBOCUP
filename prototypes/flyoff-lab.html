@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="robocus-files" content="5cdc4673"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="robocus-files" content="9c7c8261"><meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- ROBOCUS next gen test: Parts that fly off (T67 + T68 + T69 + T71a + T71b + T71c, 28 Nov 2026). Pick a robot with a breakaway piece and an opponent, switch the
      mechanism on, watch seeded fights. Loads the shared fight engine and fight view from src2/ (the game's own files, with the
      switch off there); the switch here is the fight option flyoff (engine FLYOFF, docs/robocus-flyoff.md). Needs internet for planck.js. -->
@@ -48,22 +48,25 @@
       <div class="what" id="what"></div>
     </div>
   </div>
+  <div class="card" style="margin-top:14px" id="lvCard"><b>Damage levels</b> (T74, next gen: fights with the switch on show them) · robot <select id="lvWho"></select>
+    <div class="pics" id="lvPics" style="margin-top:8px;flex-wrap:wrap"></div>
+    <div class="note">Each zone (drive, weapon, body) goes through these steps as it takes damage: <b>new</b>, <b>scuffed</b> (scratches, paint worn off the edges), <b>dented</b> (crumpled corners, an open seam, popped bolts), <b>torn open</b> (a panel torn off the top plate, the insides showing, smoke, a broken track). Counted out: a burning <b>wreck</b>. Shown here with all three zones at the same level; in a fight each zone has its own.</div></div>
   <div class="card" style="margin-top:14px"><b>Results</b><div id="out">Press “Run 40 seeds” for numbers, or watch a fight.</div></div>
 </div>
 <div id="fightView"></div>
-<script src="../src2/version.js?b=5cdc4673"></script>
-<script src="../src2/dmath.js?b=5cdc4673"></script><!-- deterministic maths: before planck -->
+<script src="../src2/version.js?b=9c7c8261"></script>
+<script src="../src2/dmath.js?b=9c7c8261"></script><!-- deterministic maths: before planck -->
 <script src="https://cdn.jsdelivr.net/npm/planck@1.4.3/dist/planck.min.js"></script>
 <script>window.planck || document.write('<script src="https://unpkg.com/planck@1.4.3/dist/planck.min.js"><\/script>');</script>
 <script>window.planck || document.write('<script src="../vendor/planck-1.4.3.min.js"><\/script>');</script>
-<script src="../src2/engine.js?b=5cdc4673"></script>
-<script src="../src2/lineup.js?b=5cdc4673"></script>
-<script src="../src2/sound.js?b=5cdc4673"></script>
-<script src="../src2/view.js?b=5cdc4673"></script>
+<script src="../src2/engine.js?b=9c7c8261"></script>
+<script src="../src2/lineup.js?b=9c7c8261"></script>
+<script src="../src2/sound.js?b=9c7c8261"></script>
+<script src="../src2/view.js?b=9c7c8261"></script>
 <script>
 (function () {
   'use strict';
-  const L = window.DamageLab, LU = window.Lineup, VW = window.RobocusView; LU.usePK();
+  const L = window.DamageLab, LU = window.Lineup, VW = window.RobocusView; LU.usePK(); VW.V.ng = true;   // T75: next-gen pictures (the body shapes, as in fights with the switch on)
   const $ = id => document.getElementById(id);
   // what each piece is and does (the voting page's words): src2/view.js FO_WHAT (T73: the game's cards use the same words)
   const WHAT = VW.FO_WHAT;
@@ -104,10 +107,19 @@
     };
     one();
   }
-  $('who').onchange = () => { fillOpp(); pics(); };
+  // T74: the four damage levels and the wreck, side by side, for any robot
+  for (const n of field) $('lvWho').add(new Option(n, n));
+  function lvRow() {
+    const n = $('lvWho').value, box = $('lvPics'); box.innerHTML = '';
+    [['new', 0], ['1 · scuffed', 1], ['2 · dented', 2], ['3 · torn open', 3], ['wreck', 3, true]].forEach(([t, k, w]) => {
+      const c = VW.portrait(Object.assign(LU.build(n), { flyoffKeep: true }), 180, { lv: { drive: k, weapon: k, body: k }, wreck: !!w }), f = document.createElement('figure'), cv2 = document.createElement('canvas');
+      cv2.width = cv2.height = 180; cv2.getContext('2d').drawImage(c, 0, 0); f.appendChild(cv2); f.appendChild(document.createTextNode(t)); box.appendChild(f); });
+  }
+  $('lvWho').onchange = lvRow;
+  $('who').onchange = () => { fillOpp(); pics(); $('lvWho').value = $('who').value; lvRow(); };
   $('watch').onclick = watch; $('batch').onclick = batch;
   $('next').onclick = () => { $('seed').value = (+$('seed').value || 1) + 1; watch(); };
-  fillOpp(); pics();
+  fillOpp(); pics(); $('lvWho').value = $('who').value; lvRow();
 })();
 </script>
 <script>/* tools/stamp.py: show which game files are loaded; a red bar when they don't match this page (old files in the browser's cache) */

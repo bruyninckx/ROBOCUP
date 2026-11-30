@@ -13,7 +13,8 @@
   ];
   const BAD = 0.7; // a zone counts as damaged when something in it is lost/dead or below 70%
   // the robot as it stands (an engine robot with the wear applied)
-  function probe(spec) { return L.create({ a: spec, b: spec, seed: 1 }).robots[0]; }
+  const OPT = { shapes: false };   // T75: the next-gen game sets shapes (its robots are built with the next-gen body shapes)
+  function probe(spec) { return L.create({ a: spec, b: spec, seed: 1, shapes: OPT.shapes }).robots[0]; }
   // level 4 parts (engine "ROBOCUS 2.0 LEVEL 4"): legs are wheels (Drive); arm segments, booms, discs, the carousel and its tools,
   // the coil, auger, hook and throwing arm are weapon parts or weapon internals (Weapon); the huge chassis is Body
   const WEAPON_INT = new Set(['wmotor', 'turret', 'arm', 'ring', 'reel', 'coil', 'auger', 'rotor', 'carousel', 'tarm', 'winch', 'boom', 'fang', 'hook', 'beakram', 'nozzle', 'smitharm', 'loader', 'launcher', 'intake', 'aircan', 'crane', 'pogo', 'rails', 'caps', 'spool']);
@@ -35,6 +36,7 @@
     if (w.marks) marksIn(R, Z);
     const pc = pieceOf(R); if (pc) { const z = Z[pc.zone]; z.piece = pc; z.broken = true; z.lost.push(pc.tag); }   // T73: a piece that flew off in a fight and is not repaired yet
     for (const z of Object.values(Z)) z.damaged = z.broken || z.f < BAD;   // Kev, 21 Nov (T41): a mark alone does not count as damage (shown, optional to repair)
+    if (L.dmgLevels) { const lv = L.dmgLevels(R); for (const z of Object.values(Z)) { z.lv = lv[z.key] || 0; z.lvWord = L.DMG_WORD[z.lv]; } }   // T74 (next gen): how the zone looks, 0 new .. 3 torn open (the card names it)
     return Z;
   }
   /* T41 (Kev, 21 Nov: "keep bend until repair"): wear marks (bends, warps, cracks, saw grooves; engine wearOf marks) stay until
@@ -171,6 +173,6 @@
   const pieceCost = pc => (PIECE_COST[pc.name] || 0) * Math.min(1, pc.n / (pc.count || 1));
   const chipDead = spec => !!(spec && spec.wear && zones(spec).body.lost.some(l => /chip/i.test(l)));
   const winP = (sa, sb) => 1 / (1 + Math.exp(-(sa - sb)));
-  const API = { ZONES, zones, repairZone, pieceOf, pieceOfSpec, PIECE_COST, PIECE_WINS, PIECE_ZONE, bodyHeal, zoneOfPart, strength, winP, LEVEL, PART, LEG, L4_OFF, ZONE_COST, BODY_COST, wearCost, chipDead, bodyCostOf, markCost, MARK_COST, MARK };
+  const API = { OPT, ZONES, zones, repairZone, pieceOf, pieceOfSpec, PIECE_COST, PIECE_WINS, PIECE_ZONE, bodyHeal, zoneOfPart, strength, winP, LEVEL, PART, LEG, L4_OFF, ZONE_COST, BODY_COST, wearCost, chipDead, bodyCostOf, markCost, MARK_COST, MARK };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Repair2 = API;
 })(typeof window !== 'undefined' ? window : globalThis);

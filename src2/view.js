@@ -266,6 +266,7 @@
     for (const R of S.robots) {
       const b = R.body;
       const wp = lp => b.getWorldPoint(planck.Vec2(lp[0], lp[1]));
+      if (!R.inPit && dlvOn()) dmgEmit(R, dt, wp);   // T74
       if (!R.alive && !R.inPit && Math.random() < dt * 14) { const p = b.getPosition(); smoke(p.x + (Math.random() - 0.5) * 0.3, p.y + (Math.random() - 0.5) * 0.3, true, 0.1); }
       for (const q of R.internals) {
         if (R.inPit) break;
@@ -290,9 +291,10 @@
   function bbox(vs) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of vs) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; }
   // draws one part in its body's local frame (ctx already transformed)
   function drawPart(part, fill, R, extra) {
-    path(part.outline);
+    const dl = partLv(part, R), ol = dl >= 2 ? dmgOl(part, R, dl) : part.outline;   // T74: the damage level of the part's zone (next gen)
+    path(ol);
     ctx.fillStyle = fill; ctx.fill();
-    ctx.save(); path(part.outline); ctx.clip();
+    ctx.save(); path(ol); ctx.clip();
     if (extra) extra();
     const f = part.attached ? Math.max(0, part.hp / part.maxHp) : 0.3;
     if (f < 1) { ctx.fillStyle = `rgba(45,30,15,${(1 - f) * 0.35})`; ctx.fillRect(-2, -2, 4, 4); }
@@ -304,8 +306,12 @@
     }
     if (part.bends || part.cracks || part.grooves || part.kinks) drawWear(part);
     if (part.heat > 25) { ctx.fillStyle = `rgba(255,${120 - part.heat * 0.5},20,${Math.min(0.55, (part.heat - 25) / 150)})`; ctx.fillRect(-2, -2, 4, 4); }
+    if (dl) dmgMarks(part, R, dl, ol);
+    if (R && R.lid === part && part.attached && dlvOn()) dmgLid(R);
+    if (R && R.spec && !R.alive && part.attached && dlvOn()) dmgSoot(part, R);
     ctx.restore();
-    path(part.outline); ctx.lineWidth = PX * 2.2; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
+    path(ol); ctx.lineWidth = PX * 2.2; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
+    if (dl >= 3 && part.kind === 'wheel' && !part.leg) dmgFlap(part, R);
   }
   // ---------- wear (T41: on in the game): cracks, bends, saw grooves (ported from tools/damage-lab/ui.js; keep the two in step) ----------
   function crackPath(c, w, col, ox, oy) {
@@ -355,6 +361,7 @@
   function fillFor(part, R, i) {
     if (part.kind === 'chassis') return R.flipped ? '#4A4540' : R.alive ? TC(i).col : TC(i).dark;
     if (part.kind === 'wheel') return part.leg ? '#4A4540' : RUBBER;
+    if (part.ext) return R.flipped ? '#4A4540' : R.alive ? TC(i).col : TC(i).dark;   // T75: an extra hull piece (L arm, T tail, fork prongs) is the robot's own hull colour
     if (part.kind === 'armour') return { rubber: '#34302C', spring: '#D4AF37', spiked: '#8E9088', fibre: 'rgba(79,163,160,0.85)' }[part.bumper] || STEEL;
     if (part.key === 'spear') return '#C9CBC4';
     if (part.key === 'stump') return '#8C8F86';   // T69: Hornet's blunt spear stump
@@ -377,6 +384,7 @@
         if (dk === 'tracks') { ctx.fillStyle = '#6F7169'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.2; const r = (y1 - y0) * 0.38; for (const xx of [x0 + r * 1.3, (x0 + x1) / 2, x1 - r * 1.3]) { ctx.beginPath(); ctx.arc(xx, (y0 + y1) / 2, r, 0, 6.29); ctx.fill(); ctx.stroke(); } }
         else if (dk === 'omni') { ctx.strokeStyle = '#9A9C94'; ctx.lineWidth = PX * 2.2; const sp = part.slot ? part.slot.spin : 0, st = 0.03, off = ((sp * 0.05) % st + st) % st; for (let x = x0 - st + off; x < x1 + st; x += st) { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x + (y1 - y0) * 0.8, y1); ctx.stroke(); } }
       }
+      else if (part.ext) { const [x0, y0, x1, y1] = bbox(part.home); if (!R.flipped) { ctx.strokeStyle = TC(i).dark; ctx.lineWidth = PX * 1.6; ctx.strokeRect(x0 + 0.04, y0 + 0.04, x1 - x0 - 0.08, y1 - y0 - 0.08); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x0, y0, x1 - x0, 0.035); } for (const [bx, by] of [[x0 + 0.03, y0 + 0.03], [x1 - 0.03, y0 + 0.03], [x0 + 0.03, y1 - 0.03], [x1 - 0.03, y1 - 0.03]]) bolt(bx, by); }   // T75: its frame and bolts
       else if (part.kind === 'armour') {
         const [x0, y0, x1, y1] = bbox(part.verts), lx = x1 - x0 > y1 - y0, bk = part.bumper || 'steel';
         if (bk === 'rubber') { ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = PX * 2; for (let t = 0; t < 1; t += 0.08) { ctx.beginPath(); if (lx) { ctx.moveTo(x0 + (x1 - x0) * t, y0); ctx.lineTo(x0 + (x1 - x0) * t, y1); } else { ctx.moveTo(x0, y0 + (y1 - y0) * t); ctx.lineTo(x1, y0 + (y1 - y0) * t); } ctx.stroke(); } }
@@ -413,6 +421,150 @@
     };
   }
 
+  // ---------- T74 (next gen, Kev 30 Nov: "a level-type visual destruction system, where robots get damaged progressively, visually
+  // obvious"): every zone (drive, weapon, body) is drawn in four steps, from the engine's read-only L.dmgLevels(R): 0 new, 1 scuffed (scratches,
+  // paint worn off the edges to bare metal), 2 dented (crumpled corners, an open seam, popped bolts, a spark now and then), 3 torn open (a
+  // hole in the top plate with the robot's own insides showing, smoke, a broken track or shredded tyre); a robot counted out is a wreck
+  // (sooty, embers, burning). Drawing only. Every mark sits where a per-robot seed (its name and the part) puts it, on that part's own
+  // outline, so it is the same picture on every screen and between fights; sparks and smoke puffs are passing particles like all others here.
+  // On with the next-gen switch (a fight with flyoff on), RobocusView.V.dmgLv (the game's portraits), or a forced level (the lab row).
+  let DLV_FORCE = null, DLV_ON = false, PORTRAIT = false;
+  const dlvOn = () => !!(S && (S.fo || V.dmgLv || DLV_ON || DLV_FORCE) && L.dmgLevels && !V.dmgOff);   // (V.dmgOff: for measuring the frame time without it)
+  const DLC = new WeakMap(), DG = new WeakMap(), DSP = new WeakMap(), DPREV = new WeakMap();
+  function dlvOf(R) {
+    if (DLV_FORCE) return DLV_FORCE;
+    const c = DLC.get(R); if (c && c.t === S.t && c.f === frameN) return c.v;
+    const v = L.dmgLevels(R); DLC.set(R, { t: S.t, f: frameN, v }); return v;
+  }
+  function hs(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+  const rseed = R => hs((R.spec && R.spec.preset) || R.name || 'robot');
+  function partLv(part, R) { if (!R || !R.spec || !part.attached || part.kind === 'internal' || !dlvOn()) return 0; const v = dlvOf(R); if (!v) return 0; const z = v[L.dmgZoneOf(part)] || 0;
+    if (part.ext && !DLV_FORCE) { const s = 1 - Math.max(0, part.hp) / part.maxHp, T = L.DMGLV.body; return Math.max(z, s >= T[2] ? 3 : s >= T[1] ? 2 : s >= T[0] ? 1 : 0); }   // T75: a shape's soft spot (an extra hull piece) shows its own damage first
+    return z; }
+  // the marks of one part, in its own drawing frame, from the robot's seed: scratches, which corners crumple, the seam, char spots
+  function dgeo(part, R) {
+    let G = DG.get(part); if (G) return G;
+    const base = part.v0 || part.verts, [x0, y0, x1, y1] = bbox(base), w = x1 - x0, h = y1 - y0, r = vrng(rseed(R) ^ hs(part.label || part.key || 'p'));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, along = w >= h ? 0 : Math.PI / 2, big = Math.max(w, h);
+    const scr = []; for (let k = 0; k < 12; k++) { const sx = x0 + w * (0.08 + 0.84 * r()), sy = y0 + h * (0.08 + 0.84 * r()), a = along + (r() - 0.5) * 0.9 + (r() < 0.3 ? Math.PI / 2 : 0), l = Math.min(0.17, big * (0.14 + 0.24 * r())); scr.push([sx - Math.cos(a) * l / 2, sy - Math.sin(a) * l / 2, sx + Math.cos(a) * l / 2, sy + Math.sin(a) * l / 2]); }
+    const vs = base.slice().sort((p, q) => hs(p[0].toFixed(3) + (R.name || '')) % 97 - hs(q[0].toFixed(3) + (R.name || '')) % 97 || p[1] - q[1]);
+    let c1 = vs[Math.floor(r() * vs.length)]; let c2 = c1, bd = -1;
+    if (R.ngSoft && (part.kind === 'chassis' || part === R.lid)) { let b2 = 1e9; for (const p of base) { const d = Math.hypot(p[0] - R.ngSoft[0], p[1] - R.ngSoft[1]); if (d < b2) { b2 = d; c1 = p; } } }   // T75: the corner by the shape's soft spot crumples first for (const p of base) { const d = Math.hypot(p[0] - c1[0], p[1] - c1[1]); if (d > bd) { bd = d; c2 = p; } }
+    const dash = []; for (let k = 0; k < 6; k++) dash.push(k % 2 ? 0.02 + 0.06 * r() : 0.03 + 0.09 * r());
+    const e = Math.floor(r() * base.length), A = base[e], B = base[(e + 1) % base.length], t = 0.3 + 0.4 * r(), s0 = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t], sl = 0.35 + 0.2 * r();
+    const s1 = [s0[0] + (cx - s0[0]) * sl * 0.5 + (r() - 0.5) * 0.02, s0[1] + (cy - s0[1]) * sl * 0.5 + (r() - 0.5) * 0.02], s2 = [s0[0] + (cx - s0[0]) * sl, s0[1] + (cy - s0[1]) * sl];
+    const pts = n => { const o = []; for (let k = 0; k < n; k++) o.push([x0 + w * (0.15 + 0.7 * r()), y0 + h * (0.15 + 0.7 * r()), Math.max(0.04, big * (0.12 + 0.15 * r()))]); return o; };
+    G = { x0, y0, x1, y1, w, h, cx, cy, scr, cor: [c1, c2], rc: Math.max(0.025, Math.min(0.11, Math.min(w, h) * 0.34)), dash, seam: [s0, s1, s2], char: pts(3), emb: pts(4), gap: x0 + w * (0.3 + 0.4 * r()), bolts: [[c1[0] + (cx - c1[0]) * 0.18, c1[1] + (cy - c1[1]) * 0.18], [c2[0] + (cx - c2[0]) * 0.18, c2[1] + (cy - c2[1]) * 0.18]] };
+    DG.set(part, G); return G;
+  }
+  // dented and torn open: the outline itself crumples at one corner (two when torn open), pushed in towards the middle with a ragged edge
+  function dmgOl(part, R, lv) {
+    const G = dgeo(part, R), cs = lv >= 3 ? G.cor : G.cor.slice(0, 1), rc = Math.min(0.12, G.rc * (lv >= 3 ? 1.7 : 1.45));
+    return part.outline.map((p, i) => { let x = p[0], y = p[1];
+      for (const q of cs) { const d = Math.hypot(x - q[0], y - q[1]); if (d < rc) { const k = (rc - d) / rc, j = 0.7 + 0.6 * ((i * 7919) % 13) / 13, dx = G.cx - x, dy = G.cy - y, n = Math.hypot(dx, dy) || 1; x += dx / n * rc * 0.8 * k * j; y += dy / n * rc * 0.8 * k * j; } }
+      return [x, y]; });
+  }
+  function line2(pts, w, col) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }
+  function gear(x, y, ro, n, col) { ctx.fillStyle = col || '#9A9C94'; ctx.beginPath(); for (let k = 0; k < n * 2; k++) { const a = k / (n * 2) * 6.283, rr2 = k % 2 ? ro * 0.78 : ro; ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.2; ctx.stroke(); ctx.fillStyle = '#2B2620'; ctx.beginPath(); ctx.arc(x, y, ro * 0.3, 0, 6.29); ctx.fill(); }
+  // inside the part's clip: the marks of its level
+  function dmgMarks(part, R, lv, ol) {
+    const G = dgeo(part, R), wheel = part.kind === 'wheel', ns = [0, 4, 5, 6][lv];
+    if (lv >= 2) { ctx.fillStyle = `rgba(28,18,10,${lv >= 3 ? 0.22 : 0.15})`; ctx.fillRect(-3, -3, 6, 6); }   // grime: a dented zone is darker
+    const area = G.w * G.h, nk = Math.max(1, Math.round(ns * Math.min(1, area / 0.1)));
+    if (!wheel) { const nc = Math.max(2, Math.round([0, 6, 9, 12][lv] * Math.min(1, 0.4 + area / 0.15))), rc = Math.max(PX * 4.5, Math.min(0.032, Math.min(G.w, G.h) * 0.3));   // paint chipped off the edges: bare metal
+      for (let k = 0; k < nc; k++) { const p = ol[Math.floor(((k * 0.618 + (G.dash[k % 6] * 9)) % 1) * ol.length)], rg = vrng(hs(k + ':' + p[0].toFixed(3)) ^ rseed(R)), rr3 = rc * (0.6 + 0.7 * rg());
+        ctx.beginPath(); for (let j = 0; j < 7; j++) { const a = j / 7 * 6.283, q = rr3 * (0.55 + 0.6 * rg()); j ? ctx.lineTo(p[0] + Math.cos(a) * q, p[1] + Math.sin(a) * q) : ctx.moveTo(p[0] + q, p[1]); } ctx.closePath();
+        ctx.fillStyle = '#D9D9D1'; ctx.fill(); ctx.strokeStyle = 'rgba(30,22,14,0.55)'; ctx.lineWidth = PX * 1.1; ctx.stroke(); } }
+    for (let k = 0; k < nk; k++) { const [a, b, c, d] = G.scr[k]; if (wheel) { line2([[a, b], [c, d]], PX * 2, 'rgba(150,145,135,0.7)'); continue; }
+      line2([[a, b], [c, d]], PX * 2.6, 'rgba(22,15,9,0.7)'); line2([[a + PX, b + PX], [c + PX, d + PX]], PX * 1.4, 'rgba(236,234,226,0.8)'); }
+    if (lv < 2) return;
+    const cs = lv >= 3 ? G.cor : G.cor.slice(0, 1), rc = Math.min(0.12, G.rc * (lv >= 3 ? 1.7 : 1.45));
+    for (const q of cs) { const near = []; ol.forEach(p => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) < rc * 1.2) near.push(p); }); if (near.length < 2) continue;   // the fold along the crumpled corner
+      const sh = (p, o) => { const dx = G.cx - p[0], dy = G.cy - p[1], n = Math.hypot(dx, dy) || 1; return [p[0] + dx / n * o, p[1] + dy / n * o]; };
+      line2(near.map(p => sh(p, Math.max(0.014, PX * 3))), Math.max(PX * 3, 0.012), 'rgba(14,9,5,0.8)'); line2(near.map(p => sh(p, Math.max(0.028, PX * 6))), Math.max(PX * 2, 0.008), 'rgba(250,246,236,0.7)'); }
+    if (wheel) { const gx = G.gap; ctx.fillStyle = 'rgba(14,10,7,0.75)'; for (const o of [-0.05, 0.05]) ctx.fillRect(gx + o - 0.012, G.y0 - 0.01, 0.024, G.h * 0.45 + 0.01); }   // chunks out of the tread
+    else { for (const [x, y, r] of G.char.slice(0, lv >= 3 ? 3 : 2)) { const rr3 = Math.min(r * 0.55, Math.min(G.w, G.h) * 0.3); if (rr3 < 0.018) continue;   // big dents: a dark hollow with a lit far rim
+        const g = ctx.createRadialGradient(x - rr3 * 0.25, y - rr3 * 0.25, 0, x, y, rr3); g.addColorStop(0, 'rgba(12,8,5,0.55)'); g.addColorStop(0.75, 'rgba(12,8,5,0.25)'); g.addColorStop(1, 'rgba(12,8,5,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr3, 0, 6.29); ctx.fill();
+        ctx.strokeStyle = 'rgba(250,246,236,0.75)'; ctx.lineWidth = Math.max(PX * 2, 0.008); ctx.beginPath(); ctx.arc(x, y, rr3 * 0.85, 0.2, 1.9); ctx.stroke(); }
+      line2(G.seam, Math.max(PX * 4.5, 0.018), 'rgba(12,8,5,0.95)'); line2(G.seam.map(p => [p[0] + Math.max(PX * 2, 0.008), p[1] + Math.max(PX * 2, 0.008)]), Math.max(PX * 1.6, 0.006), 'rgba(248,244,232,0.85)');   // an open seam, its edge lifted
+      for (const [bx, by] of G.bolts) { ctx.fillStyle = '#120D08'; ctx.beginPath(); ctx.arc(bx, by, Math.max(PX * 2.6, 0.013), 0, 6.29); ctx.fill(); } }   // bolts popped out
+    if (lv < 3) return;
+    if (wheel) { const gx = G.gap; ctx.fillStyle = '#120D08'; ctx.fillRect(gx - 0.035, G.y0 - 0.02, 0.07, G.h + 0.04); gear(gx, G.cy, Math.min(0.035, G.h * 0.42), 7, '#8C8F86'); return; }   // the track broken (tyre torn through): the sprocket shows
+    if (part === R.lid) return;   // (its torn panel: dmgLid)
+    const [s0, , s2] = G.seam, dx = s2[0] - s0[0], dy = s2[1] - s0[1], n = Math.hypot(dx, dy) || 1, nx = -dy / n, ny = dx / n, wd = Math.max(0.02, Math.min(0.045, Math.min(G.w, G.h) * 0.3)), rg = vrng(hs(part.label) ^ 77);   // a torn gash from the edge in
+    const ga = [], gb = []; for (let k = 0; k <= 6; k++) { const t = k / 6, ww = wd * (1 - t * 0.8) * (0.7 + 0.6 * rg()); const px = s0[0] + dx * t * 1.15, py = s0[1] + dy * t * 1.15; ga.push([px + nx * ww / 2, py + ny * ww / 2]); gb.push([px - nx * ww / 2, py - ny * ww / 2]); }
+    const gash = ga.concat(gb.reverse()); const sg = ctx.createRadialGradient(s0[0], s0[1], 0, s0[0], s0[1], n * 1.4); sg.addColorStop(0, 'rgba(10,6,3,0.55)'); sg.addColorStop(1, 'rgba(10,6,3,0)'); ctx.fillStyle = sg; ctx.fillRect(s0[0] - n * 1.4, s0[1] - n * 1.4, n * 2.8, n * 2.8);
+    path(gash); ctx.fillStyle = '#100B07'; ctx.fill(); line2(ga, Math.max(PX * 2, 0.008), 'rgba(250,246,236,0.9)');
+  }
+  // where a zone shows on the hull (robot frame, on the top plate): the body's torn panel (seeded), the weapon motor, a drive motor
+  function dmgSpots(R) {
+    let P = DSP.get(R); if (P) return P;
+    const base = (R.lid && R.lid.home) || R.chassis.home, [x0, y0, x1, y1] = bbox(base), w = x1 - x0, h = y1 - y0, r = vrng(rseed(R) ^ 4242), rr2 = Math.max(0.07, Math.min(w, h) * 0.3);
+    const cl = (p, rad) => [Math.max(x0 + rad * 0.8, Math.min(x1 - rad * 0.8, p[0])), Math.max(y0 + rad * 0.8, Math.min(y1 - rad * 0.8, p[1]))];
+    const wi = R.internals.find(q => q.key === 'wmotor') || R.internals.find(q => L.dmgZoneOf(q) === 'weapon'), ws = 0.065;
+    const weapon = cl(wi ? wi.lp : [R.hl * 0.5, 0], ws).concat(ws);
+    const mots = R.internals.filter(q => q.key === 'motor'), mi = mots.length ? mots[Math.floor(r() * mots.length)] : null, drive = cl(mi ? mi.lp : [-R.hl * 0.4, R.hw * 0.5], 0.06).concat(0.06);
+    let body = cl(R.ngSoft ? R.ngSoft : [x0 + w * (0.3 + 0.4 * r()), y0 + h * (0.3 + 0.4 * r())], rr2);   // (T75: by the shape's soft spot)
+    if (Math.hypot(body[0] - weapon[0], body[1] - weapon[1]) < rr2 + ws) body = cl([body[0], weapon[1] > (y0 + y1) / 2 ? y0 + rr2 : y1 - rr2], rr2);
+    if (Math.hypot(body[0] - weapon[0], body[1] - weapon[1]) < rr2 + ws) body = cl([weapon[0] > (x0 + x1) / 2 ? x0 + rr2 : x1 - rr2, body[1]], rr2);
+    body.push(rr2);
+    P = { body, weapon, drive, fire: [[x0 + w * (0.2 + 0.25 * r()), y0 + h * (0.2 + 0.6 * r())], [x0 + w * (0.55 + 0.25 * r()), y0 + h * (0.2 + 0.6 * r())]] };
+    DSP.set(R, P); return P;
+  }
+  // a hole torn in the top plate: bent-back petals of bright metal, a dark cavity, the robot's own insides under it (its parts in their
+  // colours, a gear, wires), a ragged bright lip
+  function dmgHole(R, cx, cy, r, kind, sd) {
+    const rg = vrng(sd), pts = []; for (let k = 0; k < 11; k++) { const a = k / 11 * 6.283 + rg() * 0.2, rad = r * (0.62 + 0.5 * rg()); pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]); }
+    ctx.lineWidth = PX * 1.2; ctx.strokeStyle = INK;
+    for (let k = 0; k < pts.length; k += 2) { const p = pts[k], q = pts[(k + 1) % pts.length], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = mx - cx, dy = my - cy, n = Math.hypot(dx, dy) || 1;
+      ctx.fillStyle = k % 4 ? '#B9BBB4' : '#DCDDD6'; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(mx + dx / n * r * 0.42, my + dy / n * r * 0.42); ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    path(pts); ctx.fillStyle = '#16100A'; ctx.fill();
+    ctx.save(); path(pts); ctx.clip();
+    for (const q of R.internals) { if (q.key === 'module' || q.key === 'thruster') continue; const d = Math.hypot(q.lp[0] - cx, q.lp[1] - cy); if (d > r * 1.5) continue;
+      ctx.fillStyle = q.hp > 0 ? (INT_COL[q.key] || '#999') : '#3a3530'; ctx.fillRect(q.lp[0] - 0.05, q.lp[1] - 0.035, 0.1, 0.07); ctx.strokeStyle = INK; ctx.lineWidth = PX; ctx.strokeRect(q.lp[0] - 0.05, q.lp[1] - 0.035, 0.1, 0.07); }
+    if (kind !== 'body') { ctx.fillStyle = '#B87333'; ctx.beginPath(); ctx.arc(cx - r * 0.15, cy, r * 0.48, 0, 6.29); ctx.fill(); ctx.strokeStyle = '#6E3F15'; ctx.lineWidth = Math.max(PX * 1.4, 0.005); for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(cx - r * 0.15 + k * r * 0.12, cy - r * 0.42); ctx.lineTo(cx - r * 0.15 + k * r * 0.12, cy + r * 0.42); ctx.stroke(); } }   // a copper motor, its windings
+    gear(cx + r * 0.38, cy + (kind === 'body' ? -r * 0.25 : r * 0.3), r * (kind === 'body' ? 0.34 : 0.3), 9, '#A3A59D');
+    for (const [col, o] of [['#C0392B', -0.3], ['#2E6DB4', 0.05], ['#E8C547', 0.35]]) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(PX * 2.2, 0.01); ctx.beginPath(); ctx.moveTo(cx - r, cy + r * o); ctx.bezierCurveTo(cx - r * 0.3, cy + r * (o + 0.6), cx + r * 0.2, cy + r * (o - 0.6), cx + r, cy + r * o * 0.5); ctx.stroke(); }
+    ctx.restore();
+    path(pts); ctx.strokeStyle = '#EEEAE0'; ctx.lineWidth = Math.max(PX * 2.4, 0.01); ctx.stroke(); ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.1; ctx.stroke();
+  }
+  // the top plate shows every zone: the body's torn panel (body 3), the weapon motor (weapon 3) or a drive motor (drive 3) laid bare; at 2, a
+  // split seam with popped bolts over that motor
+  function dmgLid(R) {
+    const v = dlvOf(R), P = dmgSpots(R), sd = rseed(R);
+    for (const z of ['drive', 'weapon']) { const [x, y, r] = P[z]; if (v[z] === 2) { line2([[x - r * 1.2, y - r * 0.3], [x - r * 0.2, y + r * 0.2], [x + r * 1.1, y - r * 0.1]], Math.max(PX * 3.4, 0.014), 'rgba(12,8,5,0.92)'); line2([[x - r * 1.2, y - r * 0.3 + 0.01], [x - r * 0.2, y + r * 0.2 + 0.01], [x + r * 1.1, y - r * 0.1 + 0.01]], Math.max(PX * 1.6, 0.006), 'rgba(248,244,232,0.85)');
+      for (const o of [-1, 1]) { ctx.fillStyle = '#120D08'; ctx.beginPath(); ctx.arc(x + o * r * 0.9, y + r * 0.55, Math.max(PX * 2.6, 0.012), 0, 6.29); ctx.fill(); } } }
+    if (v.body >= 3) dmgHole(R, P.body[0], P.body[1], P.body[2], 'body', sd ^ 11);
+    if (v.weapon >= 3) dmgHole(R, P.weapon[0], P.weapon[1], P.weapon[2] * 1.15, 'weapon', sd ^ 23);
+    if (v.drive >= 3) dmgHole(R, P.drive[0], P.drive[1], P.drive[2] * 1.1, 'drive', sd ^ 37);
+  }
+  function dmgSoot(part, R) {   // a wreck: soot over everything, char spots, glowing embers
+    const G = dgeo(part, R); ctx.fillStyle = 'rgba(16,11,7,0.48)'; ctx.fillRect(-3, -3, 6, 6);
+    for (const [x, y, r] of G.char) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(6,4,2,0.85)'); g.addColorStop(1, 'rgba(6,4,2,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    const t = PORTRAIT ? 0 : performance.now() / 1000; for (const [x, y] of G.emb) { const a = 0.55 + 0.45 * Math.sin(t * 5 + x * 40); ctx.fillStyle = `rgba(255,${(110 + 70 * a) | 0},30,${0.55 + 0.4 * a})`; ctx.beginPath(); ctx.arc(x, y, Math.max(PX * 2.2, 0.01), 0, 6.29); ctx.fill(); }
+  }
+  function dmgFlap(part, R) {   // torn open drive: a loose end of track / tyre hangs out from the wheel (outside its clip)
+    const G = dgeo(part, R), sd = G.cy >= 0 ? 1 : -1, y = sd > 0 ? G.y1 : G.y0, x = G.gap + 0.04, L2 = Math.min(0.16, Math.max(0.1, G.w * 0.3)), pts = [[x, y - sd * 0.01], [x + L2 * 0.35, y + sd * L2 * 0.25], [x + L2 * 0.75, y + sd * L2 * 0.3], [x + L2, y + sd * L2 * 0.12]];
+    line2(pts, Math.max(Math.min(0.05, G.h * 0.45), PX * 5), INK); line2(pts, Math.max(Math.min(0.036, G.h * 0.32), PX * 3.5), '#2E2A26');
+    ctx.strokeStyle = '#6A635B'; ctx.lineWidth = PX * 1.5; for (let k = 1; k < 4; k++) { const p = pts[k]; ctx.beginPath(); ctx.moveTo(p[0] - 0.01, p[1] - 0.012); ctx.lineTo(p[0] + 0.01, p[1] + 0.012); ctx.stroke(); }
+  }
+  // still pictures (portraits) have no particles: smoke over a torn-open zone, and a wreck's flames, are drawn as shapes (world frame)
+  function dmgStillFx(R) {
+    if (!PORTRAIT || !dlvOn()) return; const v = dlvOf(R), P = dmgSpots(R), b = R.body;
+    const puff = (lp, s, dark) => { const p = b.getWorldPoint(planck.Vec2(lp[0], lp[1])); for (let k = 0; k < 4; k++) { ctx.fillStyle = dark ? `rgba(40,34,30,${0.5 - k * 0.09})` : `rgba(150,145,138,${0.55 - k * 0.1})`; ctx.beginPath(); ctx.arc(p.x + k * s * 0.9, p.y - k * s * 0.7, s * (0.6 + k * 0.35), 0, 6.29); ctx.fill(); } };
+    for (const z of ['body', 'weapon', 'drive']) if (v[z] >= 3 && !v.wreck) puff(P[z], 0.05, false);
+    if (v.wreck) for (const f of P.fire) { const p = b.getWorldPoint(planck.Vec2(f[0], f[1])); puff(f, 0.06, true);
+      for (const [col, s] of [['#E0402B', 1], ['#FF9A2A', 0.7], ['#FFE07A', 0.4]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(p.x, p.y - 0.13 * s); ctx.quadraticCurveTo(p.x + 0.07 * s, p.y, p.x, p.y + 0.06 * s); ctx.quadraticCurveTo(p.x - 0.07 * s, p.y, p.x, p.y - 0.13 * s); ctx.fill(); } }
+  }
+  function dmgEmit(R, dt, wp) {   // fight view: smoke from torn-open zones, a spark now and then from dented ones, a burst when a zone gets worse, a burning wreck
+    const v = dlvOf(R); if (!v) return; const P = dmgSpots(R), pv = DPREV.get(R);
+    for (const z of ['body', 'weapon', 'drive']) { const l = v[z]; if (l < 2) continue; const p = wp(P[z]);
+      if (l >= 3 && Math.random() < dt * 5) smoke(p.x + (Math.random() - 0.5) * 0.06, p.y + (Math.random() - 0.5) * 0.06, true, 0.06);
+      if (Math.random() < dt * (l >= 3 ? 1.2 : 0.45)) sparks(p.x, p.y, 4); }
+    if (pv) for (const z of ['body', 'weapon', 'drive']) if (v[z] > pv[z]) { const p = wp(P[z]); shards(p.x, p.y, 3 + v[z] * 3); sparks(p.x, p.y, 8 + v[z] * 6); if (v[z] >= 3) for (let k = 0; k < 4; k++) smoke(p.x, p.y, true, 0.09); }
+    DPREV.set(R, { body: v.body, weapon: v.weapon, drive: v.drive });
+    if (v.wreck) for (const f of P.fire) { const p = wp(f); if (Math.random() < dt * 22) fire(p.x + (Math.random() - 0.5) * 0.08, p.y + (Math.random() - 0.5) * 0.08); if (Math.random() < dt * 5) smoke(p.x, p.y, true, 0.1); }
+  }
   // Lineup Arena: the robot's level pressed into its lid as small stars (level 0 starters have none)
   function starPath(cx, cy, r) { ctx.beginPath(); for (let k = 0; k < 10; k++) { const an = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r; ctx.lineTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr); } ctx.closePath(); }
   function stamp(R, i, x0, y0, x1, y1) {
@@ -449,7 +601,7 @@
     ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x + (jo ? jo[0] : 0), p.y + (jo ? jo[1] : 0)); squash(); ctx.rotate(a); ctx.scale(sc, sc);
     // struts holding the side plates
     ctx.fillStyle = '#4A4540';
-    for (const q of mine) if (q.kind === 'armour' && /Left|Right/.test(q.label)) { const sd = q.label.startsWith('Left') ? -1 : 1, [, y0, , y1] = bbox(q.home), yin = sd < 0 ? y1 : y0; for (const xx of [-R.hl * 0.78, R.hl * 0.78]) { const ya = sd * R.hw, yb = yin; ctx.fillRect(xx - 0.025, Math.min(ya, yb), 0.05, Math.abs(yb - ya)); } }
+    for (const q of mine) if (q.kind === 'armour' && /Left|Right/.test(q.label)) { const sd = q.label.startsWith('Left') ? -1 : 1, [px0, y0, px1, y1] = bbox(q.home), yin = sd < 0 ? y1 : y0; for (let xx of [-R.hl * 0.78, R.hl * 0.78]) { xx = Math.max(px0 + 0.06, Math.min(px1 - 0.06, xx)); const ya = yin - sd * 0.15, yb = yin; ctx.fillRect(xx - 0.025, Math.min(ya, yb), 0.05, Math.abs(yb - ya)); } }   // (T75: struts stay on their plate, which can be shorter on an L or T hull)
     if (R.spec.drive === 'legs') drawLegs(R);
     const order = ['wheel', 'armour', 'weapon', 'chassis'];
     for (const kind of order) for (const q of mine) if (q.kind === kind) drawPart(q, fillFor(q, R, i), R, decorate(q, R, i));
@@ -487,6 +639,7 @@
     if (R.tether && !R.inPit) { const T = R.tether, a1 = R.body.getPosition(), a2 = T.body.getWorldPoint(planck.Vec2(T.lp[0], T.lp[1])); ctx.strokeStyle = '#3B2F22'; ctx.lineWidth = 0.035; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke(); ctx.strokeStyle = '#C9A26A'; ctx.lineWidth = 0.018; ctx.setLineDash([0.04, 0.03]); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt'; ctx.save(); ctx.translate(a2.x, a2.y); ctx.rotate(Math.atan2(a2.y - a1.y, a2.x - a1.x)); ctx.fillStyle = '#C9CBC4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.5; ctx.beginPath(); ctx.moveTo(0.06, 0); ctx.lineTo(-0.04, -0.04); ctx.lineTo(-0.02, 0); ctx.lineTo(-0.04, 0.04); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
     if (R.flailArm && !R.inPit) { if (R.ball && R.ball.key === 'whip') { drawFlail(R); if (R.ball.attached) drawWhip(R); } else { drawFlail(R); if (R.ball && R.ball.attached) { if (R.ball.key === 'chainend') drawChainEnd(R.ball); else drawBall(R.ball); } } }   // (T71b: Mauler's whip)   // (T71a: Wrecker's broken chain end)
     if (!R.inPit) { drawMech(R, i); drawL4(R, i); }
+    if (!R.inPit) dmgStillFx(R);   // T74: smoke and flames in still pictures
     // power-up and rage effects
     if (!R.inPit) {
       const t = performance.now() / 1000;
@@ -2117,26 +2270,29 @@
   // a still picture of a robot as it stands (lost parts missing, the lid as it is), drawn with the fight renderer.
   // Returns a square canvas (cached by spec), front up. The tabletop game draws it on its garage bays and lots.
   const PCACHE = new Map();
-  function portrait(spec, size) {
+  // T74: o = { levels: true } draws the robot's damage levels (next gen; also on while V.dmgLv is set), o = { lv: { drive, weapon, body }, wreck }
+  // forces them (the lab's row of levels).
+  function portrait(spec, size, o) {
     size = Math.max(32, Math.round(size || 160));
-    const key = size + '|' + JSON.stringify(spec);
+    const key = size + '|' + JSON.stringify(spec) + (o || V.dmgLv || V.ng ? '|' + JSON.stringify(o || 0) + (V.dmgLv ? 'L' : '') + (V.ng ? 'N' : '') : '');
     if (PCACHE.has(key)) return PCACHE.get(key);
     const c = document.createElement('canvas'); c.width = c.height = size;
-    const P = L.create({ a: spec, b: spec, seed: 1 }), R = P.robots[0];
+    const ng = o && o.shapes != null ? !!o.shapes : !!(V.dmgLv || V.ng), P = L.create({ a: spec, b: spec, seed: 1, shapes: ng }), R = P.robots[0];   // T75: next-gen pictures show the next-gen body shapes
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    let bR = R; if (spec.flyoffGone || (spec.wear && spec.wear.fo)) { const s2 = Object.assign({}, spec); delete s2.flyoffGone; if (s2.wear) { s2.wear = Object.assign({}, s2.wear); delete s2.wear.fo; } s2.flyoffKeep = true; bR = L.create({ a: s2, b: s2, seed: 1 }).robots[0]; } // T71c: a robot without its piece is framed like the robot as it comes (same scale, same centre)
+    let bR = R; if (spec.flyoffGone || (spec.wear && spec.wear.fo)) { const s2 = Object.assign({}, spec); delete s2.flyoffGone; if (s2.wear) { s2.wear = Object.assign({}, s2.wear); delete s2.wear.fo; } s2.flyoffKeep = true; bR = L.create({ a: s2, b: s2, seed: 1, shapes: ng }).robots[0]; } // T71c: a robot without its piece is framed like the robot as it comes (same scale, same centre)
     for (const q of bR.parts) if (q.attached || q.kind === 'chassis') for (const [x, y] of q.home) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const k = size / (Math.max(x1 - x0, y1 - y0) + 0.3), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, b = R.body, pos = b.getPosition(), ang = b.getAngle();
     const sS = S, sCtx = ctx, sPX = PX;
     try {
-      S = P; ctx = c.getContext('2d'); PX = 1 / k;
+      S = P; ctx = c.getContext('2d'); PX = 1 / k; PORTRAIT = true; DLV_ON = !!(o && o.levels); DLV_FORCE = o && o.lv ? Object.assign({ drive: 0, weapon: 0, body: 0 }, o.lv, { wreck: !!o.wreck }) : null;
+      if (o && o.wreck) R.alive = false;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.translate(size / 2, size / 2); ctx.scale(k, k); ctx.rotate(-Math.PI / 2);
       ctx.translate(-cx, -cy); ctx.rotate(-ang); ctx.translate(-pos.x, -pos.y);
       if (R.forks) drawForks(R, 0); // forks are not drawn by drawRobot (they go under everything)
       if (R.blade && R.joint) R.blade.body.setTransform(R.blade.body.getPosition(), ang + Math.PI / 2 - 0.3); // T72: a spinner bar across the nose (a lopsided half bar: the long arm to one side, the stub to the other)
       drawRobot(R, 0);
     } catch (e) { /* a picture must never break the game */ }
-    finally { S = sS; ctx = sCtx; PX = sPX; }
+    finally { S = sS; ctx = sCtx; PX = sPX; PORTRAIT = false; DLV_ON = false; DLV_FORCE = null; }
     if (PCACHE.size > 300) PCACHE.clear();
     PCACHE.set(key, c);
     return c;
@@ -2248,5 +2404,5 @@
     Rotisserie: ['the twin fuel tanks on its back: they tear out of their cradle', 'No fuel reaches the nozzle: no more flames at the nose. The torn fuel line at its tail keeps dribbling burning fuel: it leaves a trail of small fires that burn whoever drives through (not itself: it is built for fire). It still grabs robots, and now it backs up, dragging them through its own fire. The tanks lie on the floor.'],
     Trebuchet: ['its throwing arm: it snaps at the pivot', 'The outer half flies off with its counterweight. Left: the jagged stump on its pivot and the bare gas ram that drove it. Trebuchet still scoops robots up, but instead of hurling them over its back it runs with them like a wheelbarrow, straight into the nearest wall, and dumps them there (DUMPED!).'],
   };
-  window.RobocusView = { FO_WHAT, mount, play, skip, close, integrity, replace(S2) { S = S2; if (root && !root.hidden) { buildPanels(); updatePanels(); } },   /* a replayed fight has new robot objects: the panels must show those, not the old copy */ portrait, drawDiagram, insideRows, V, setCards, toWorld, clientOf, get aiming() { return aim; }, get state() { return S; }, get fx() { return { flashes: flashN.wall + flashN.robot, wall: flashN.wall, robot: flashN.robot, dents: dents.length }; } };
+  window.RobocusView = { FO_WHAT, drawFrame() { if (S && root && !root.hidden) draw(); },   /* T74: one frame drawn now (for measuring the drawing time) */ mount, play, skip, close, integrity, replace(S2) { S = S2; if (root && !root.hidden) { buildPanels(); updatePanels(); } },   /* a replayed fight has new robot objects: the panels must show those, not the old copy */ portrait, drawDiagram, insideRows, V, setCards, toWorld, clientOf, get aiming() { return aim; }, get state() { return S; }, get fx() { return { flashes: flashN.wall + flashN.robot, wall: flashN.wall, robot: flashN.robot, dents: dents.length }; } };
 })();

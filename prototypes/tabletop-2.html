@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="robocus-files" content="5cdc4673">
+<meta charset="utf-8"><meta name="robocus-files" content="9c7c8261">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ROBOCUS 2.0</title>
 <!-- ROBOCUS 2.0 tabletop (fork of tabletop-prototype.html, 8 Nov 2026): the 1.0 board, phases and cards, with the 2.0
@@ -767,17 +767,17 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
 <canvas id="worldCv"></canvas>
 
 <div id="fightView"></div>
-<script src="../src2/version.js?b=5cdc4673"></script>
-<script src="../src2/dmath.js?b=5cdc4673"></script><!-- deterministic maths: before planck (it keeps its own Math.sin/cos/atan2) -->
+<script src="../src2/version.js?b=9c7c8261"></script>
+<script src="../src2/dmath.js?b=9c7c8261"></script><!-- deterministic maths: before planck (it keeps its own Math.sin/cos/atan2) -->
 <script src="https://cdn.jsdelivr.net/npm/planck@1.4.3/dist/planck.min.js"></script>
 <script>/* jsDelivr failed: try unpkg (same file) */ window.planck || document.write('<script src="https://unpkg.com/planck@1.4.3/dist/planck.min.js"><\/script>');</script>
 <script>/* both CDNs failed (offline, a test sandbox): a local copy in vendor/ if there is one (not in git; see docs/robocus-2.0-sim.md) */ window.planck || document.write('<script src="../vendor/planck-1.4.3.min.js"><\/script>');</script>
-<script src="../src2/engine.js?b=5cdc4673"></script>
-<script src="../src2/lineup.js?b=5cdc4673"></script>
-<script src="../src2/matrix.js?b=5cdc4673"></script><!-- the Lineup Arena matchup table: the bookie's odds for robots as they come -->
-<script src="../src2/repair.js?b=5cdc4673"></script>
-<script src="../src2/sound.js?b=5cdc4673"></script><!-- quiet arena and fame sound -->
-<script src="../src2/view.js?b=5cdc4673"></script>
+<script src="../src2/engine.js?b=9c7c8261"></script>
+<script src="../src2/lineup.js?b=9c7c8261"></script>
+<script src="../src2/matrix.js?b=9c7c8261"></script><!-- the Lineup Arena matchup table: the bookie's odds for robots as they come -->
+<script src="../src2/repair.js?b=9c7c8261"></script>
+<script src="../src2/sound.js?b=9c7c8261"></script><!-- quiet arena and fame sound -->
+<script src="../src2/view.js?b=9c7c8261"></script>
 <script>
 /* ============================================================================
  * 1. FIGHTS (ROBOCUS 2.0): no 1.0 Sim here. Fights run on the 2.0 physics engine (src2/engine.js, window.DamageLab,
@@ -1755,6 +1755,7 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
   const power = r => str2(r);
   const FINE_ZONES = () => { const Z = {}; for (const z of R2.ZONES) Z[z.key] = { key: z.key, f: 1, broken: false, damaged: false, labels: [], lost: [] }; return Z; };
   function zonesOf(r) {
+    if (R2.OPT) R2.OPT.shapes = BAL.flyoff === true;   // T75: the next-gen game's robots have the next-gen body shapes
     if (!r || !r.wear) return FINE_ZONES();
     const k = wearKey(r);
     if (!ZN.has(k)) { if (ZN.size > 600) ZN.clear(); ZN.set(k, R2.zones(spec2(r))); }
@@ -2183,9 +2184,12 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
     return [esc(r.name) + ' · ' + esc(wepLabel(r.name)) + ' · ' + (r.level ? 'level ' + r.level : 'starter'),
       esc(descOf(r.name)) + tellOf(r.name) + '<br><b>Parts</b> (2 slots + 1 legendary): ' + esc(partsTxt(r)) + '.<br><b>Damage</b>: ' + esc(zoneTxt(r)) + '.<br>' + LEVEL_HELP];
   }
+  // T74 (next gen): how the zone looks (Repair2.zones lv: 0 new, 1 scuffed, 2 dented, 3 torn open), named on the card next to ok / broken
+  const lvWordOf = q => BAL.flyoff === true && q && q.lv ? q.lvWord : '';
+  const LV_SHORT = ['', 'SCUF', 'DENT', 'TORN'];
   function helpZone(r, zk) {
     const q = zonesOf(r)[zk], z = ZONE[zk];
-    return [z.icon + ' ' + z.label + ': ' + (q.broken ? brokenTxt(q) : q.damaged ? 'damaged (' + zoneState(q) + ')' : zoneMarks(q) ? zoneMarks(q) : 'fine'),
+    return [z.icon + ' ' + z.label + ': ' + (lvWordOf(q) ? lvWordOf(q) + ', ' : '') + (q.broken ? brokenTxt(q) : q.damaged ? 'damaged (' + zoneState(q) + ')' : zoneMarks(q) ? zoneMarks(q) : 'fine'),
       'The ' + z.label.toLowerCase() + ' zone: ' + esc(z.d) + '.' + (q.piece ? '<br><b>🔩 ' + esc(q.piece.tag[0].toUpperCase() + q.piece.tag.slice(1)) + '</b>: ' + esc(pieceWhat(q.piece)) + ' The card shows it without the piece until you repair this zone in Upkeep (the price of a broken zone).' : '') + (q.lost.length ? '<br><b>Lost or dead</b>: ' + esc(q.lost.join(', ')) + '.' : '') + (zoneMarks(q) ? '<br><b>Wear</b>: ' + esc(zoneMarks(q)) + '. Bends, cracks and saw cuts stay from fight to fight and still change how it fights, until this zone is repaired.' + (q.marked && !q.damaged ? ' It does not count as damage: repairing it is optional (' + actsWord(zoneActs(q)) + ' straightens it; the AI teams never spend a repair on marks alone).' : '') : '') + (q.damaged ? '<br>' + (zoneActs(q) === 1 ? 'One repair action' : actsWord(zoneActs(q))) + ' in Upkeep put' + (zoneActs(q) === 1 ? 's' : '') + ' the whole zone back to new.' : '') + '<br>' + ZONE_HELP()];
   }
   function helpName(t, r) {
@@ -3848,7 +3852,7 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
    * Saved in this browser all the time (last 10 games), and into a folder on disk once you pick one
    * (📝 in the log header; pick ROBOCUS/playtests). Read them with: node tools/playtest-report.js playtests
    * ============================================================================ */
-  const BUILD = 'tabletop 2.0.1 nextgen 2026-11-28a parts that fly off: robots lose a piece in fights (Buzzkill\'s bar now lopsided); the card shows it until repaired in Upkeep';   // was: 2026-11-22l first-time tips: a small box points at one thing at a time (the note, the bookie, rarity, the trading floor...), gone once clicked away; was: 2026-11-22k playtest-ready: the host page asks before it closes, and can resume the last online game after a reload
+  const BUILD = 'tabletop 2.0.1 nextgen 2026-11-30b body shapes: eight robots get their own shape (wide, narrow, wedge, round, L, T, fork); damage you can see';   // was: 2026-11-30a damage you can see; 2026-11-28a parts that fly off;   // was: 2026-11-22l first-time tips: a small box points at one thing at a time (the note, the bookie, rarity, the trading floor...), gone once clicked away; was: 2026-11-22k playtest-ready: the host page asks before it closes, and can resume the last online game after a reload
   const PT = { game: null, dir: null, dirState: 'none', timer: null, lastKey: null, errs: 0, errSeen: {} };
   const ptDiv = document.createElement('div');
   const ptPlain = h => { ptDiv.innerHTML = String(h == null ? '' : h).replace(/<br\s*\/?>/g, ' / '); return ptDiv.textContent; };   // the browser strips the tags (help text in attributes too)
@@ -9527,6 +9531,7 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
   function drawPortrait(ctx, r, T, x, y, w, h) {
     ctx.fillStyle = '#EDE7DC'; rrect(ctx, x, y, w, h, 4); ctx.fill();
     ctx.strokeStyle = LINE; ctx.lineWidth = 1; rrect(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 4); ctx.stroke();
+    VW.V.dmgLv = BAL.flyoff === true; R2.OPT.shapes = BAL.flyoff === true;   // T74 (next gen): portraits show the robot at its damage level; T75: and in its next-gen body shape
     let img = null; const sz = Math.max(w, h) > 70 ? 224 : 128, pk = (T ? T.col : '') + sz + '|' + wearKey(r);
     if (PORT.has(pk)) img = PORT.get(pk);
     else { try { img = VW.portrait(spec2(r, T), sz); } catch (e) { img = null; } if (PORT.size > 200) PORT.clear(); PORT.set(pk, img); }
@@ -9549,8 +9554,9 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
       ctx.strokeStyle = edge; ctx.lineWidth = clickable && st !== 'ok' && st !== 'mark' ? 2.5 : 1.5; rrect(ctx, bx, y, bw, h, 3); ctx.stroke();
       ctx.fillStyle = clickable && st === 'dmg' && repairCrFor(G.teams[HS], zoneActs(q)) ? '#B23A2B' : fg; ctx.textAlign = 'center';
       const stTxt = q.broken ? (small ? (pieceOnly(q) ? 'LOST' : 'BRK') : brokenTxt(q).toUpperCase()) : q.damaged ? (small ? zonePct(q) || 'WEAR' : zoneShort(q).toUpperCase()) : st === 'mark' ? (small ? 'WEAR' : String(q.marks[0] || 'wear').replace(/^a plate bent into a wheel$|^plates bent into \d+ wheels$/, 'plate rub').toUpperCase()) : 'ok';
-      if (small) fitText(ctx, z.icon + stTxt, bx + bw / 2, y + h / 2 + 3.5, bw - 2, '700', 8.5, F_MONO);
-      else fitText(ctx, z.icon + ' ' + z.label.toUpperCase() + ' · ' + stTxt + (clickable && st === 'mark' ? ' · fix?' : clickable && st !== 'ok' ? ' · FIX' + (repairCrFor(G.teams[HS], zoneActs(q)) ? ' ' + repairCrFor(G.teams[HS], zoneActs(q)) + ' CR' : '') : ''), bx + bw / 2, y + h / 2 + 4, bw - 6, '700', 10.5, F_MONO);
+      const lvw = lvWordOf(q);   // T74
+      if (small) fitText(ctx, z.icon + (lvw ? LV_SHORT[q.lv] + ' ' : '') + stTxt, bx + bw / 2, y + h / 2 + 3.5, bw - 2, '700', 8.5, F_MONO);
+      else fitText(ctx, z.icon + ' ' + z.label.toUpperCase() + ' · ' + (lvw ? lvw.toUpperCase() + ' · ' : '') + stTxt + (clickable && st === 'mark' ? ' · fix?' : clickable && st !== 'ok' ? ' · FIX' + (repairCrFor(G.teams[HS], zoneActs(q)) ? ' ' + repairCrFor(G.teams[HS], zoneActs(q)) + ' CR' : '') : ''), bx + bw / 2, y + h / 2 + 4, bw - 6, '700', 10.5, F_MONO);
       const hz = helpZone(r, z.key), crN = clickable && st !== 'ok' && st !== 'mark' ? repairCrFor(G.teams[HS], zoneActs(q)) : 0;
       help(bx, y, bw, h, hz[0] + (crN ? ' · <span style="color:#B23A2B">costs ' + crN + ' Cr</span>' : ''), (crN ? '<div style="background:#B23A2B;color:#fff;font-weight:700;padding:5px 8px;border-radius:4px;margin:2px 0 6px">🪙 This repair costs ' + crN + ' Cr: you have ' + actsWord(repairActs(G.teams[HS])) + ' left, extra actions are ' + repairCr() + ' Cr each.</div>' : '') + hz[1] + (clickable && st !== 'ok' ? '<br><i>Click: spend ' + actsWord(zoneActs(q)) + ' on it' + (crN ? ' (' + crN + ' Cr)' : '') + '.</i>' : ''));
       if (clickable && st !== 'ok') hitRegions.push({ kind: 'zone_fix', robot: r, zone: z.key, x: bx, y, w: bw, h });
@@ -11850,6 +11856,15 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
   /* The changelog (Kev, 15 Nov: "a changelog with all the changes next to the sound button"). Newest first; add a block at the top
    * with every build that changes what players see. */
   const CHANGES = [
+    ['2.0.1 nextgen, body shapes (first try)', '30 Nov 2026', [
+      'Next-gen test build. Eight robots have a new body shape, real in the fight (where they can be hit, where the weight and the wheels are): Bricklayer wide, Hornet long and narrow, Vertigo a wedge, Thwacker round, Snapjaw an L, Buzzkill a T, Angler a fork open at the back. Thumper stays square. Same weight and the same weapon.',
+      'The L\'s arm, the T\'s tail and the fork\'s prongs are their soft spots: their damage shows first, and they can be torn off (repair the Body zone to get them back).',
+    ]],
+    ['2.0.1 nextgen, damage you can see', '30 Nov 2026', [
+      'Next-gen test build. Robots now get visibly wrecked step by step, zone by zone (drive, weapon, body): new, then scuffed (scratches, paint worn off the edges), dented (crumpled corners, an open seam, popped bolts, a spark now and then), torn open (a panel torn off the top plate with the insides showing, smoke, a broken track). A robot that is counted out is a burning wreck.',
+      'It only shows what the fight already counts (part health, lost parts, the piece that flies off): it does not change who wins.',
+      'Between fights the card shows the robot at its level, and the zone tags name it: for example WEAPON · DENTED · 42%, BODY · TORN OPEN · 20%. Repairing a zone brings it back to new.',
+    ]],
     ['2.0.1 nextgen, parts that fly off', '28 Nov 2026', [
       'Next-gen test build. In every fight a robot can lose a piece that fits its look: Gyro its shell, Buzzkill one arm of its bar, Scavenger its hopper, Tarantula up to three legs... The piece stays on the floor as a real object, and the robot fights differently without it.',
       'The piece stays lost after the fight: the robot\'s card and picture show it without the piece, with a red tag (for example SHELL LOST); hover the tag or the zone to see what it changes. The zone it belongs to (the weapon; Tarantula\'s legs: the drive) shows broken.',
@@ -12109,7 +12124,7 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
   requestAnimationFrame(loop);
 })();
 </script>
-<script src="../src2/net.js?b=5cdc4673"></script>
+<script src="../src2/net.js?b=9c7c8261"></script>
 <script>/* tools/stamp.py: show which game files are loaded; a red bar when they don't match this page (old files in the browser's cache) */
 (function () { const want = (document.querySelector('meta[name="robocus-files"]') || {}).content, F = window.ROBOCUS_FILES, ok = F && F.hash === want;
   const s = document.createElement('div'); s.id = 'robocusStamp'; s.title = 'The game files this page runs on (tools/stamp.py)';
