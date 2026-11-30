@@ -105,3 +105,11 @@ others, 8 fights each, sides swapped: 256 fights a robot; `--set` changes a FLYO
 | Grandmaster (L3) | 77.7 | 77.7 (+0.0) | 76.2 (-1.6) | 63.0 | neither its hat nor its oval: the field around it got weaker (it tears pieces off others and beats the level 4 robots that drop theirs) |
 | Pincher (L2) | 55.9 | 56.6 (+0.8) | 53.1 (-2.7) | 44.1 | the same: its own piece and H shape add little; the field got weaker against it |
 | Gyro (L2) | 52.0, own level 19 | 60.5, own level 31 | 53.1, own level 9 | 60.5, own level 28 | the shell comes off too early against its own level: Yoyo 98% of fights (wins 29%, 75% with the shell kept), Pincher 100% (4% / 21%), Angler 90% (10% / 23%); Whaler beats it either way (6%) |
+
+### What changed, and the numbers (build box; "before" = main at d703926, "after" = this branch, the same 256 fights a robot: each against the 32 others, 8 fights each, sides swapped; ± = 95%)
+
+| robot | what changed (next gen only) | why | vs the field before → after | piece off before → after |
+|---|---|---|---|---|
+| Pogo (L4) | casing pool 70 → 170; feet 18% → 35% of the chassis's HP | the casing is its only weapon; the soft feet were torn off in 44% of fights | 66.0 → **75.4 ± 5.3** (paired +9.4 ± 5.1) | 56% → 25% |
+| Bricklayer (L4) | brick stack pool 75 → 115; shape 0.8 x 1.25 → 0.88 x 1.14 | the stack is its only weapon | 60.2 → **73.8 ± 5.4** (+13.7 ± 6.7) | 37% → 22% |
+| Trebuchet (L4) | arm pool 85 → 110; shape 1.06 x 0.95 → 1 x 1 (the wedge outline stays) | mostly its stretched shape | 68.0 → **75.8 ± 5.2** (+7.8 ± 6.2) | 50% → 34% |
