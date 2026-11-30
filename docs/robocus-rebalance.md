@@ -113,3 +113,12 @@ others, 8 fights each, sides swapped: 256 fights a robot; `--set` changes a FLYO
 | Pogo (L4) | casing pool 70 → 170; feet 18% → 35% of the chassis's HP | the casing is its only weapon; the soft feet were torn off in 44% of fights | 66.0 → **75.4 ± 5.3** (paired +9.4 ± 5.1) | 56% → 25% |
 | Bricklayer (L4) | brick stack pool 75 → 115; shape 0.8 x 1.25 → 0.88 x 1.14 | the stack is its only weapon | 60.2 → **73.8 ± 5.4** (+13.7 ± 6.7) | 37% → 22% |
 | Trebuchet (L4) | arm pool 85 → 110; shape 1.06 x 0.95 → 1 x 1 (the wedge outline stays) | mostly its stretched shape | 68.0 → **75.8 ± 5.2** (+7.8 ± 6.2) | 50% → 34% |
+| Railgun (L4) | shape 1.2 x 0.78 → 1.0 x 0.96 (still the long straight outline with the back corners cut) | its long narrow carriage got flanked (Scythe, Gaucho, Wrecker, Mauler) | 69.1 → **72.3 ± 5.5** (+3.1 ± 6.9) | 32% → 33% |
+| Orbiter (L4) | rotor lock pool 60 → 140 | the lock (off in 57%) cost it 4 points | 73.0 → **76.2 ± 5.2** (+3.1 ± 4.5) | 57% → 16% |
+| Grandmaster (L3) | next-gen power dial ngK 0.88 (HP and damage x 0.88, only with next gen on) | neither its hat nor its oval made it strong (piece kept: +0.0; old shape: -1.6); the field got weaker around it, so the only fair lever is its power, and only with next gen on | 77.7 → **65.6 ± 5.8** (-12.1 ± 6.3); a level up 50 → 31% (64 fights) | 33% → 47% |
+| Pincher (L2) | next-gen power dial ngK 0.93 | the same story (piece kept: +0.8; old shape: -2.7) | 55.9 → **51.2 ± 6.1** (-4.7 ± 5.6); a level up 60 → 52% (48 fights, ± 14) | 59% → 66% |
+| Gyro (L2) | the shell's pool counts a saw bite (Yoyo) or a squeeze (Pincher) at 0.35 of a blow (grindK) | the shell came off in 98-100% of fights against Yoyo and Pincher, about 26-37 s in; with it kept Gyro won 75% / 21% there instead of 29% / 4% | 52.0 → **55.1 ± 6.1**; own level (4 pairs x 96) **27.3 ± 4.5** (was 18.8 on 32; Yoyo 29 → 66, Pincher 4 → 34, Angler 10 → 6, Whaler 6 → 3) | 61% → 59% (Yoyo 98 → 57%) |
+
+Tried and dropped for Gyro: a bigger shell pool (200: own level 22%, field 61; 220 with ngK 0.95: 19% / 54; 260 with 0.92: 17% / 56):
+it made Gyro stronger against everyone, not against its own level. Angler and Whaler beat Gyro whether its shell is on or not
+(Angler 23-25%, Whaler 3-6% with next gen off too): that is the hook and the harpoon against a shell spinner, not next gen.
