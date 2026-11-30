@@ -5,9 +5,8 @@ each list. A task is done when it is on `main` (commit and files stamp in the Do
 
 ## Waiting for Kev
 
-- **K75. After the re-measure (30 Nov):** which to fix first: level 4 too close to level 3; Grandmaster and Pincher
-  too strong, Gyro and Yoyo too weak; and re-run the combo hunt on his PC with fly-off on? Still open from K74:
-  Gyro looks the same with its shell on; side plates hide part of the outline (Popcorn, Wrecker); Blacksmith +7.4.
+- **K75 (rest).** Re-run the combo hunt on his PC with fly-off on, after T81? Still open from K74: Gyro looks the
+  same with its shell on; side plates hide part of the outline (Popcorn, Wrecker); Blacksmith +7.4.
 - **Next-gen arena for Kev (30 Nov).** His words: "give me an arena with latest changes for me to easily check and
   highlight some fights to watch". One page that runs real next-gen fights in the browser (nextgen `612be8a`, files
   9c7c8261): ten picked fights with jump-to-the-moment buttons, and "pick your own":
@@ -283,6 +282,13 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
   then removes the `.wt` folders.
 
 ## In progress
+
+- **T81. Balance tune after the re-measure (30 Nov, worker running).** Kev: "1 and 2 yes" to: (1) level 4 too close
+  to level 3 (a level up wins only 56%, was 63%): bring the five level-4 robots that dropped back up (Pogo 77 -> 66,
+  Trebuchet 77 -> 68, Railgun 77 -> 70, Orbiter 78 -> 72, Bricklayer 73 -> 67 vs the field); (2) the outliers:
+  Grandmaster (L3, 63 -> 75, as strong as a level 4) and Pincher (L2, 44 -> 57) down, Gyro up against its own level
+  (10% there; 51% vs the field). Use each robot's power dial / tuning first, shape second, never a new mechanic.
+  Done when measured here on a sample; then Kev re-runs `tools\\rebalance.cmd` for the true table.
 
 ## Done
 
