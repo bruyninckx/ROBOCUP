@@ -77,7 +77,7 @@ points against the whole field.
 - Switch off: stock-fight fingerprint 470f6923, sync check 89a95280 (unchanged); the eight robots' own switch-off fights (64, each of them
   against the field) bit-identical to `nextgen`.
 - Switch on with `shapes: false`: 120 fights bit-identical to `nextgen` (so "before" above is the old robot).
-- `game-sim` check: 2 of 2 games, 0 page errors. `mp-test`: see PROGRESS.
+- `game-sim` check: 2 of 2 games, 0 page errors. `mp-test` (`node tools/mp-test.js 3 5 27`, 3 clients): OK, desyncs 0 on all three, 8 fights checked, 3.3 min.
 - Pictures: `/home/claude/out/t75-shapes-before-after.png` (old and new portrait), `t75-fight-<robot>.png` (all eight in a fight),
   `t75-levels-Snapjaw.png`, `-Buzzkill.png`, `-Angler.png` (the damage levels on the new shapes)
   (`node tools/levels-shots.js /home/claude/out shapes|shapefights`, `TAG=t75 node tools/levels-shots.js /home/claude/out robots Snapjaw,Buzzkill,Angler`).
