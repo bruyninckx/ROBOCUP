@@ -80,8 +80,10 @@ const FP = crypto.createHash('md5').update(['dmath.js', 'engine.js', 'lineup.js'
 const stampOf = () => { try { return (fs.readFileSync(path.join(SRC, 'version.js'), 'utf8').match(/['"]([0-9a-f]{8})['"]/) || [])[1] || '?'; } catch (e) { return '?'; } };
 if (state.fp && state.fp !== FP) {
   const old = OUT + '-old-' + state.fp;
-  console.log(`The game's engine or robots changed since the fights in ${OUT} were run (${state.fp} -> ${FP}): keeping them in ${path.basename(old)}, starting fresh.`);
-  fs.renameSync(OUT, old); fs.mkdirSync(OUT, { recursive: true }); state = {};
+  console.log(`The game's engine or robots changed since the fights in ${OUT} were run (${state.fp} -> ${FP}): moving them to ${path.basename(old)}, starting fresh.`);
+  fs.mkdirSync(old, { recursive: true });   // the files move, the folder stays (rebalance-results\lib holds the physics library the .cmd may have put there)
+  for (const f of fs.readdirSync(OUT)) if (f !== 'lib') fs.renameSync(path.join(OUT, f), path.join(old, f));
+  state = {};
 }
 // a restart keeps the plan of the first start (robots, arenas, fights a pair) unless they are given again
 const SUBJ = opt('robots') ? String(opt('robots')).split(',').filter(n => ALL[n]) : state.robots || NAMES.slice();
@@ -161,7 +163,7 @@ function table() {
 }
 function pack(complete) {
   const { T, raw } = table(), el = (Date.now() - t0) / 1000;
-  let rev = ''; try { rev = fs.readFileSync(path.join(ROOT, 'rebalance-results-rev.txt'), 'utf8').trim(); } catch (e) { /* not from the .cmd */ }
+  let rev = ''; try { rev = require('child_process').execFileSync('git', ['log', '-1', '--format=%h %cd', '--date=iso'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* no git: fine */ }
   let old = null; try { old = JSON.parse(fs.readFileSync(path.join(__dirname, 'matrix-data.json'), 'utf8')); } catch (e) { /* none */ }
   const meta = { tool: 'T79 rebalance.js', made: new Date().toISOString(), complete, fp: FP, stamp: state.stamp, rev, game: G, robots: SUBJ, levels: Object.fromEntries(SUBJ.map(n => [n, lv(n)])),
     arenas: ARENAS, fightsAPair: NF, block: BLOCK, pairs: PAIRS.length, fights: [...DONE.values()].length * BLOCK, total: TOTAL,
