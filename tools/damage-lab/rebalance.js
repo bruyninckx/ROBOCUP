@@ -2,7 +2,7 @@
 // docs/robocus-rebalance.md says what it does, how long it takes and what to send back.
 //
 //   node tools/damage-lab/rebalance.js [--fights=384] [--workers=N] [--out=rebalance-results] [--robots=A,B,..]
-//                                      [--arenas=open,saws,killbox,cage,ice] [--pack]
+//                                      [--arenas=open,saws,killbox,cage,ice] [--pack] [--plan]
 //
 // Fights the whole matchup table again with the fight options exactly as the game passes them today (read from
 // prototypes/tabletop-2.html: BAL_DEFAULT: flyoff, wear, levelBoost), with the engine and lineup the game loads (src2/engine.js,
@@ -70,7 +70,7 @@ const G = gameOptions(), { L, LU } = loadGame(G);
 const ALL = Object.assign({}, LU.ROBOTS, LU.ROBOTS4), NAMES = Object.keys(ALL), lv = n => ALL[n][0];
 const ARENAS_ALL = ['open', 'saws', 'killbox', 'cage', 'ice'];
 const OUT = path.resolve(ROOT, String(opt('out', 'rebalance-results')));
-const NCPU = os.cpus().length, NW = Math.max(1, +opt('workers', Math.max(1, NCPU - 1)));
+const NCPU = +opt('cpus', os.cpus().length), NW = Math.max(1, +opt('workers', Math.max(1, NCPU - 1)));
 fs.mkdirSync(OUT, { recursive: true });
 const STATE_F = path.join(OUT, 'state.json'), RES_F = path.join(OUT, 'results.jsonl');
 let state = fs.existsSync(STATE_F) ? JSON.parse(fs.readFileSync(STATE_F, 'utf8')) : {};
@@ -177,6 +177,7 @@ function pack(complete) {
 }
 
 (async () => {
+  if (opt('plan')) { console.log('(--plan: nothing fought)'); return; }   // the plan and the estimate only (--workers=15 --cpus=16: as on Kev's PC)
   if (opt('pack')) { pack(todo.length === 0); console.log('packed', path.join(OUT, 'rebalance-results.json.gz')); return; }
   if (todo.length) {
     process.on('SIGINT', () => { console.log('\n\nStopped. Every finished block of fights is kept: start it again and it goes on from here.'); process.exit(130); });
