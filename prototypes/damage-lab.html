@@ -433,6 +433,24 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     wedge: { label: 'Wedge nose', d: 'Narrow pointed nose: deflects frontal hits sideways, less to grab at the front.' },
     round: { label: 'Round shell', d: 'Eight-sided shell: hard to grab or hit square, and it rolls back onto its wheels when flipped.' },
   };
+  /* T75 (Kev, 30 Nov: "try to change the current robots slightly by changing their shapes, some L shape, some rectangular, narrow, wide etc,
+   * to have more differentiation"). NEXT GEN ONLY: a fight with the next-gen switch on (S.ng: the fight option `shapes`, else `flyoff`).
+   * Eight robots, one per shape; the same total weight, about the same size, the same weapon. kl / kw stretch the hull (length / width);
+   * hullShape swaps the hull outline; hull(hl, hw) gives a hull of several pieces: the chassis (main, convex) and extra hull pieces (ext:
+   * real parts on the robot's body, Body zone, fewer hit points than the chassis: the shape's soft spot, they can be torn off).
+   * soft: where the shape's soft spot is (x in hl, y in hw), for the damage drawing (T74). Thumper stays square: the reference.
+   * Off (the default, and every current-game fight): nothing here runs. */
+  const rectP = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const NG_BODY = {
+    Bricklayer: { shape: 'wide', kl: 0.8, kw: 1.25, soft: [0.6, -1] },   // a wide, low dozer: room for the crane, hard to turn round; soft spot: its long flanks
+    Hornet: { shape: 'narrow', kl: 1.22, kw: 0.8, soft: [-1, 0] },        // a long thin dart behind the spear; soft spot: the long tail end
+    Vertigo: { shape: 'wedge', hullShape: 'wedge', soft: [1, 0] },          // a wedge nose round the disc; soft spot: the thin nose
+    Thwacker: { shape: 'round', hullShape: 'round', soft: [-1, 0] },       // a round shell that spins its tail; soft spot: the tail root at the back
+    Snapjaw: { shape: 'L', soft: [-0.65, -0.6], hull: (hl, hw) => ({ main: rectP(-0.3 * hl, hl, -hw, hw), ext: [{ label: 'Hook arm', v: rectP(-hl, -0.3 * hl, -hw, -0.15 * hw) }] }) },   // jaws on a full-width front; one arm runs back along the left side
+    Buzzkill: { shape: 'T', soft: [-1, 0], hull: (hl, hw) => ({ main: rectP(0, hl, -1.12 * hw, 1.12 * hw), ext: [{ label: 'Tail', v: rectP(-hl - 0.08, 0, -0.38 * hw, 0.38 * hw) }] }) },   // a wide crossbar under the bar, a thin tail behind
+    Angler: { shape: 'fork', soft: [-0.7, 0.7], hull: (hl, hw) => ({ main: rectP(-0.15 * hl, hl, -hw, hw), ext: [{ label: 'Prong (left)', v: rectP(-hl - 0.06, -0.15 * hl, -hw, -0.42 * hw) }, { label: 'Prong (right)', v: rectP(-hl - 0.06, -0.15 * hl, 0.42 * hw, hw) }], noRear: true }) },   // a U open at the back: it trawls robots behind it
+  };
+  const NG_EXT_HP = 0.32;   // an extra hull piece's hit points, as a share of the chassis's
   function hullVerts(shape, hl, hw) {
     if (shape === 'chamfer') { const c = hw * 0.38; return [[-hl, -hw + c], [-hl + c, -hw], [hl - c, -hw], [hl, -hw + c], [hl, hw - c], [hl - c, hw], [-hl + c, hw], [-hl, hw - c]]; }
     if (shape === 'wedge') return [[-hl, -hw], [hl * 0.15, -hw], [hl, -hw * 0.42], [hl, hw * 0.42], [hl * 0.15, hw], [-hl, hw]];
@@ -679,6 +697,7 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
       if (ra && rb && ra !== rb && ((ua.part.key === 'lifter' && rb.airborne <= 0) || (ub.part.key === 'lifter' && ra.airborne <= 0))) { c.setEnabled(false); return; }
       if ((ra && ra.airborne > 0.12 && ub.part && !ub.part.attached) || (rb && rb.airborne > 0.12 && ua.part && !ua.part.attached)) c.setEnabled(false);
     });
+    S.ng = opts.shapes != null ? !!opts.shapes : opts.flyoff != null ? !!opts.flyoff : !!ARC.flyoff;   // T75: next-gen body shapes (with the next-gen switch unless the option says otherwise)
     const r = S.rng;
     if (opts.robots && (opts.robots.length > 2 || (opts.mode === 'gang' && opts.robots.length === 2))) { // 2v2 or free-for-all: up to 4 robots, each with a team
       S.multi = true; S.mode = opts.mode || 'ffa';
@@ -827,7 +846,11 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
   const pkR = (k, R) => pk(k) * pq(k, R) * (R && R.spec && R.spec.partK && (R.spec.fromParts || []).includes(k) ? R.spec.partK : 1);
   const QSHIELD = { t: 1.5, cd: 8 }; // legendary quantum shield: phase time and recharge (s)
   function makeRobot(S, spec, id, x, y, ang) {
-    const C = CHASSIS[spec.chassis], hl = C.hl, hw = C.hw, W = WEAPONS[spec.weapon], a = spec.armour;
+    const NB = S.ng && NG_BODY[spec.preset] ? NG_BODY[spec.preset] : null;   // T75 (next gen): its body shape
+    if (NB && NB.hullShape) spec.shape = NB.hullShape;
+    const C = CHASSIS[spec.chassis], hl = C.hl * (NB && NB.kl || 1), hw = C.hw * (NB && NB.kw || 1), W = WEAPONS[spec.weapon], a = spec.armour;
+    const HB = NB && NB.hull ? NB.hull(hl, hw) : null, HP = HB ? [HB.main].concat(HB.ext.map(e => e.v)) : null;
+    const hwAt = (x, side) => { if (!HP) return hw; let m = -1e9; for (const P of HP) { const xs = P.map(q => q[0]); if (x < Math.min(...xs) - 0.02 || x > Math.max(...xs) + 0.02) continue; for (const q of P) m = Math.max(m, side * q[1]); } return m > -1e9 ? m : hw; };
     const body = S.world.createBody({ type: 'dynamic', position: V(x, y), angle: ang, linearDamping: 0.12, angularDamping: 0.5 });
     const group = -(id + 1);
     const R = {
@@ -857,16 +880,20 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     const wx = wheelsN === 6 ? [0.62 * hl, 0, -0.62 * hl] : wheelsN === 4 ? [0.55 * hl, -0.55 * hl] : [0];
     const wy = hw + 0.075, whx = tracks ? hl * 0.92 : wheelsN === 4 ? 0.11 : 0.135, why = tracks ? 0.062 : wheelsN === 4 ? 0.05 : 0.056;
     const extraMass = MOTORS[spec.motor].mass + bat.mass + a.top * 4 + 2 + D.mass + R.M.mass + (W.cat === 'top' ? W.mass : W.cat === 'spin' ? 5 : 0) + (design(spec).cm || 0);
-    const chassis = addPart('chassis', 'Chassis', 'chassis', hullVerts(spec.shape, hl, hw), { mass: C.mass + extraMass, hp: C.hp, thr: 2, z: 1 });
+    const cm = C.mass + extraMass, aAll = HP ? HP.reduce((t, P) => t + area(P), 0) : 1, rearM = HB && HB.noRear && a.rear > 0 ? 2.5 * a.rear * (BUMPERS[spec.bumper] || BUMPERS.steel).massK : 0;
+    const chassis = addPart('chassis', 'Chassis', 'chassis', HB ? HB.main : hullVerts(spec.shape, hl, hw), { mass: HB ? cm * area(HB.main) / aAll : cm, hp: C.hp, thr: 2, z: 1 });
     R.chassis = chassis;
+    if (HB) for (const e of HB.ext) { const q = addPart('armour', e.label, 'armour', e.v, { mass: cm * area(e.v) / aAll + rearM / HB.ext.length, hp: C.hp * NG_EXT_HP, thr: 2, rest: 0.15 }); q.ext = true; }   // T75: the extra hull pieces (their share of the weight; a fork's rear plate weight goes into its prongs)
+    if (NB) { R.ng = NB.shape; R.ngSoft = NB.soft ? [NB.soft[0] * hl, NB.soft[1] * hw] : null; }
     // wheels + their motors
     for (const side of [-1, 1]) for (const xx of wx) {
       const nm = (side < 0 ? 'Left' : 'Right') + (wheelsN === 6 ? (xx > 0 ? ' front' : xx < 0 ? ' rear' : ' middle') : wheelsN === 4 ? (xx > 0 ? ' front' : ' rear') : '');
-      const wheel = wheelsN === 6 ? addPart('wheel', nm + ' leg', 'wheel', rect(xx, side * (wy + 0.05), 0.06, 0.045), { mass: 2.2, hp: 45, friction: 0.7, tough: 0.9 })
-        : addPart('wheel', nm + (tracks ? ' track' : spec.drive === 'omni' ? ' omni wheel' : ' wheel'), 'wheel', rect(xx, side * wy, whx, why), { mass: 2.2, hp: tracks ? 80 : 38, friction: 0.7, tough: tracks ? 0.8 : 1.1 });
+      const wyS = HP ? hwAt(xx, side) + 0.075 : wy, hwS = HP ? hwAt(xx, side) : hw;   // T75: a wheel sits against the hull where it is
+      const wheel = wheelsN === 6 ? addPart('wheel', nm + ' leg', 'wheel', rect(xx, side * (wyS + 0.05), 0.06, 0.045), { mass: 2.2, hp: 45, friction: 0.7, tough: 0.9 })
+        : addPart('wheel', nm + (tracks ? ' track' : spec.drive === 'omni' ? ' omni wheel' : ' wheel'), 'wheel', rect(xx, side * wyS, whx, why), { mass: 2.2, hp: tracks ? 80 : 38, friction: 0.7, tough: tracks ? 0.8 : 1.1 });
       if (wheelsN === 6) { wheel.leg = true; }
-      const motor = addInt('motor', nm + ' motor', [xx, side * (hw - 0.09)], 34);
-      const slot = { lp: [xx, side * wy], side, wheel, motor, spin: 0, r: why * 0 + 0.07, slip: 0 };
+      const motor = addInt('motor', nm + ' motor', [xx, side * (hwS - 0.09)], 34);
+      const slot = { lp: [xx, side * wyS], side, wheel, motor, spin: 0, r: why * 0 + 0.07, slip: 0 };
       if (wheelsN === 6) slot.tri = (side > 0) !== (xx === 0); // alternating tripods
       wheel.slot = slot; motor.slot = slot; R.slots.push(slot);
     }
@@ -876,17 +903,22 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     const amat = lvl => ({ hp: 30 * lvl * BB.hpK, thr: 3 * lvl * BB.thrK, rest: BB.rest, sharp: BK === 'spiked' ? 1.6 : 0.35 });
     if (a.side > 0) for (const side of [-1, 1]) {
       // plates follow the hull: bevelled ends on chamfered and round hulls, a swept-back front on the wedge
-      const t = plate(a.side), yi = side * (hw + 0.15), yo = side * (hw + 0.15 + t), L = hl * 0.97, sh = spec.shape;
+      let sx0 = -hl, sx1 = hl, sw = hw;   // T75: on a hull of several pieces the plate covers the stretch where that side is widest
+      if (HP) { sw = Math.max(...HP.map(P => Math.max(...P.map(q => side * q[1])))); sx0 = 1e9; sx1 = -1e9; for (const P of HP) if (Math.max(...P.map(q => side * q[1])) > sw - 1e-6) { for (const q of P) { sx0 = Math.min(sx0, q[0]); sx1 = Math.max(sx1, q[0]); } } }
+      const t = plate(a.side), yi = side * (sw + 0.15), yo = side * (sw + 0.15 + t), xa = HP ? sx0 + 0.03 * hl : -hl * 0.97, xb = HP ? sx1 - 0.03 * hl : hl * 0.97, sh = spec.shape;   // (without a new shape: exactly as before)
       const eB = sh === 'chamfer' ? hw * 0.35 : sh === 'round' ? hw * 0.6 : 0, eF = sh === 'wedge' ? hl * 0.75 : eB;
-      const pv = [[-L, yi], [L, yi], [L - eF, yo], [-L + eB, yo]]; if (side > 0) pv.reverse();
+      const pv = [[xa, yi], [xb, yi], [xb - eF, yo], [xa + eB, yo]]; if (side > 0) pv.reverse();
       addPart('armour', (side < 0 ? 'Left' : 'Right') + ' armour', 'armour', pv, Object.assign({ mass: 3.5 * a.side * BB.massK }, amat(a.side)));
     }
     const bev = spec.shape === 'chamfer' ? hw * 0.3 : spec.shape === 'round' ? hw * 0.55 : 0;
-    if (a.rear > 0) { const t = plate(a.rear), W2 = hw + 0.15; addPart('armour', 'Rear armour', 'armour', [[-hl, -W2], [-hl, W2], [-hl - t, W2 - bev], [-hl - t, -W2 + bev]].reverse(), Object.assign({ mass: 2.5 * a.rear * BB.massK }, amat(a.rear))); }
+    if (a.rear > 0 && !(HB && HB.noRear)) { const t = plate(a.rear), W2 = hw + 0.15;
+      let rx = -hl, ry0 = -W2, ry1 = W2; if (HP) { rx = Math.min(...HP.map(P => Math.min(...P.map(q => q[0])))); const at = HP.filter(P => Math.min(...P.map(q => q[0])) < rx + 1e-6); ry0 = Math.min(...at.map(P => Math.min(...P.map(q => q[1])))) - 0.04; ry1 = Math.max(...at.map(P => Math.max(...P.map(q => q[1])))) + 0.04; }   // T75: across the hull's back end
+      addPart('armour', 'Rear armour', 'armour', [[rx, ry0], [rx, ry1], [rx - t, ry1 - bev], [rx - t, ry0 + bev]].reverse(), Object.assign({ mass: 2.5 * a.rear * BB.massK }, amat(a.rear))); }
     if (a.front > 0) { const t = plate(a.front), W2 = spec.shape === 'wedge' ? hw * 0.5 : hw + 0.15; addPart('armour', 'Front armour', 'armour', [[hl, -W2], [hl + t, -W2 + bev], [hl + t, W2 - bev], [hl, W2]], Object.assign({ mass: 2.5 * a.front * BB.massK }, amat(a.front))); }
     R.topArmour = a.top; R.bumper = BK;
     // top plate (lid) over the electronics: rattles loose under hits; when it flies off the processor chip is exposed
-    { const lv = hullVerts(spec.shape, hl * 0.72, hw * 0.78).map(q => [q[0] - 0.05 * hl, q[1]]); R.lid = { key: 'lid', label: 'Top plate', kind: 'lid', verts: lv, home: lv.map(q => q.slice()), outline: subdivide(lv), dents: [], scratches: [], body, robot: R, attached: true, hp: 18 + 26 * a.top, maxHp: 18 + 26 * a.top, heat: 0, state: '' }; }
+    { let lv = hullVerts(spec.shape, hl * 0.72, hw * 0.78).map(q => [q[0] - 0.05 * hl, q[1]]);
+      if (HB) { const xs = HB.main.map(q => q[0]), ys = HB.main.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2; lv = rect(cx - 0.03 * hl, cy, (Math.max(...xs) - Math.min(...xs)) / 2 * 0.72, (Math.max(...ys) - Math.min(...ys)) / 2 * 0.78); }   /* T75: the top plate sits on the chassis piece */ R.lid = { key: 'lid', label: 'Top plate', kind: 'lid', verts: lv, home: lv.map(q => q.slice()), outline: subdivide(lv), dents: [], scratches: [], body, robot: R, attached: true, hp: 18 + 26 * a.top, maxHp: 18 + 26 * a.top, heat: 0, state: '' }; }
     for (const q of parts) if (q.kind === 'armour') q.bumper = BK;
     // weapon
     const w = spec.weapon;
@@ -1026,6 +1058,9 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     R.chipPart = addInt('chip', 'Processor chip', [0.12 * hl, -0.12 * hw], 30, { top: true });
     if (spec.drive === 'boost') R.thruster = addInt('thruster', 'Thruster', [-0.75 * hl, 0], 40);
     if (R.mod !== 'none') R.module = addInt('module', R.M.label, [-0.1 * hl, 0.3 * hw], 40, { top: true });
+    if (HB) { const xs = HB.main.map(q => q[0]), ys = HB.main.map(q => q[1]), x0 = Math.min(...xs) + 0.06, x1 = Math.max(...xs) - 0.06, y0 = Math.min(...ys) + 0.06, y1 = Math.max(...ys) - 0.06;   // T75: what sat where the hull is now open goes inside the chassis piece
+      const inHull = p => HP.some(P => { const px = P.map(q => q[0]), py = P.map(q => q[1]); return p[0] >= Math.min(...px) && p[0] <= Math.max(...px) && p[1] >= Math.min(...py) && p[1] <= Math.max(...py); });
+      for (const q of R.internals) if (!inHull(q.lp)) q.lp = [Math.max(x0, Math.min(x1, q.lp[0])), Math.max(y0, Math.min(y1, q.lp[1]))]; }
     if (spec.wear) applyWear(S, R, spec.wear); // 2.0: damage carried over from the last fight
     R.massStart = body.getMass();
     R.prof = sideProfile(R, spec);
@@ -5848,7 +5883,7 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
   // win points a helper drone adds to each market robot (robot + 1 drone vs the other market robots, 120 fights each)
   const DRONE_VALUE = {"fights":120,"drones":{"medic":{"avg":28,"per":{"Juggernaut":39,"Hornet":23,"Whirlwind":25,"Brawler":20,"Mauler":28,"Sawblast":41,"Whaler":17}},"gunner":{"avg":14,"per":{"Juggernaut":13,"Hornet":10,"Whirlwind":13,"Brawler":10,"Mauler":28,"Sawblast":18,"Whaler":7}},"laser":{"avg":15,"per":{"Juggernaut":16,"Hornet":13,"Whirlwind":9,"Brawler":17,"Mauler":22,"Sawblast":18,"Whaler":12}},"booster":{"avg":15,"per":{"Juggernaut":3,"Hornet":6,"Whirlwind":22,"Brawler":31,"Mauler":12,"Sawblast":25,"Whaler":8}},"blocker":{"avg":7,"per":{"Juggernaut":10,"Hornet":2,"Whirlwind":2,"Brawler":8,"Mauler":7,"Sawblast":16,"Whaler":7}},"bodyguard":{"avg":11,"per":{"Juggernaut":18,"Hornet":4,"Whirlwind":5,"Brawler":5,"Mauler":14,"Sawblast":25,"Whaler":4}},"waller":{"avg":18,"per":{"Juggernaut":13,"Hornet":7,"Whirlwind":22,"Brawler":13,"Mauler":28,"Sawblast":24,"Whaler":19}},"spotter":{"avg":15,"per":{"Juggernaut":10,"Hornet":15,"Whirlwind":20,"Brawler":8,"Mauler":18,"Sawblast":24,"Whaler":10}},"jammer":{"avg":16,"per":{"Juggernaut":26,"Hornet":8,"Whirlwind":14,"Brawler":17,"Mauler":17,"Sawblast":13,"Whaler":14}}}}; // open floor (8 Nov)
   const L4 = Object.keys(PRESETS).filter(k => PRESETS[k].l4);
-  const API = { FLYOFF, dmgLevels, dmgZoneOf, DMGLV, DMG_WORD, exoticFloor, WEAR, KINK, KSTIFF, WRP, PIERCE, splitPoly, CXK, HOUSE, L4, readEnemy, LIVE, LIVE_K, command, wearOf, applyWear, QSHIELD, sideProfile, DESIGNS, retarget, finishTeam, SHAPES, DRONE_VALUE, HELPERS, PROCS, MODULES, MARKET_TABLE, TUNE, ARC, BUMPERS, frontTool, DT, HALF, PIT, CHASSIS, DRIVES, MOTORS, BATTERIES, WEAPONS, ARENAS, PRESETS, create, step, run, normSpec, weightOf, power, canDrive, weaponOk, centroid, causeLabel, mkRng, judge };
+  const API = { FLYOFF, NG_BODY, dmgLevels, dmgZoneOf, DMGLV, DMG_WORD, exoticFloor, WEAR, KINK, KSTIFF, WRP, PIERCE, splitPoly, CXK, HOUSE, L4, readEnemy, LIVE, LIVE_K, command, wearOf, applyWear, QSHIELD, sideProfile, DESIGNS, retarget, finishTeam, SHAPES, DRONE_VALUE, HELPERS, PROCS, MODULES, MARKET_TABLE, TUNE, ARC, BUMPERS, frontTool, DT, HALF, PIT, CHASSIS, DRIVES, MOTORS, BATTERIES, WEAPONS, ARENAS, PRESETS, create, step, run, normSpec, weightOf, power, canDrive, weaponOk, centroid, causeLabel, mkRng, judge };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.DamageLab = API;
 })(typeof window !== 'undefined' ? window : globalThis);
 

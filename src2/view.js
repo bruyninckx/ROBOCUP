@@ -361,6 +361,7 @@
   function fillFor(part, R, i) {
     if (part.kind === 'chassis') return R.flipped ? '#4A4540' : R.alive ? TC(i).col : TC(i).dark;
     if (part.kind === 'wheel') return part.leg ? '#4A4540' : RUBBER;
+    if (part.ext) return R.flipped ? '#4A4540' : R.alive ? TC(i).col : TC(i).dark;   // T75: an extra hull piece (L arm, T tail, fork prongs) is the robot's own hull colour
     if (part.kind === 'armour') return { rubber: '#34302C', spring: '#D4AF37', spiked: '#8E9088', fibre: 'rgba(79,163,160,0.85)' }[part.bumper] || STEEL;
     if (part.key === 'spear') return '#C9CBC4';
     if (part.key === 'stump') return '#8C8F86';   // T69: Hornet's blunt spear stump
@@ -383,6 +384,7 @@
         if (dk === 'tracks') { ctx.fillStyle = '#6F7169'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.2; const r = (y1 - y0) * 0.38; for (const xx of [x0 + r * 1.3, (x0 + x1) / 2, x1 - r * 1.3]) { ctx.beginPath(); ctx.arc(xx, (y0 + y1) / 2, r, 0, 6.29); ctx.fill(); ctx.stroke(); } }
         else if (dk === 'omni') { ctx.strokeStyle = '#9A9C94'; ctx.lineWidth = PX * 2.2; const sp = part.slot ? part.slot.spin : 0, st = 0.03, off = ((sp * 0.05) % st + st) % st; for (let x = x0 - st + off; x < x1 + st; x += st) { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x + (y1 - y0) * 0.8, y1); ctx.stroke(); } }
       }
+      else if (part.ext) { const [x0, y0, x1, y1] = bbox(part.home); if (!R.flipped) { ctx.strokeStyle = TC(i).dark; ctx.lineWidth = PX * 1.6; ctx.strokeRect(x0 + 0.04, y0 + 0.04, x1 - x0 - 0.08, y1 - y0 - 0.08); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x0, y0, x1 - x0, 0.035); } for (const [bx, by] of [[x0 + 0.03, y0 + 0.03], [x1 - 0.03, y0 + 0.03], [x0 + 0.03, y1 - 0.03], [x1 - 0.03, y1 - 0.03]]) bolt(bx, by); }   // T75: its frame and bolts
       else if (part.kind === 'armour') {
         const [x0, y0, x1, y1] = bbox(part.verts), lx = x1 - x0 > y1 - y0, bk = part.bumper || 'steel';
         if (bk === 'rubber') { ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = PX * 2; for (let t = 0; t < 1; t += 0.08) { ctx.beginPath(); if (lx) { ctx.moveTo(x0 + (x1 - x0) * t, y0); ctx.lineTo(x0 + (x1 - x0) * t, y1); } else { ctx.moveTo(x0, y0 + (y1 - y0) * t); ctx.lineTo(x1, y0 + (y1 - y0) * t); } ctx.stroke(); } }
@@ -436,7 +438,9 @@
   }
   function hs(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
   const rseed = R => hs((R.spec && R.spec.preset) || R.name || 'robot');
-  function partLv(part, R) { if (!R || !R.spec || !part.attached || part.kind === 'internal' || !dlvOn()) return 0; const v = dlvOf(R); return v ? v[L.dmgZoneOf(part)] || 0 : 0; }
+  function partLv(part, R) { if (!R || !R.spec || !part.attached || part.kind === 'internal' || !dlvOn()) return 0; const v = dlvOf(R); if (!v) return 0; const z = v[L.dmgZoneOf(part)] || 0;
+    if (part.ext && !DLV_FORCE) { const s = 1 - Math.max(0, part.hp) / part.maxHp, T = L.DMGLV.body; return Math.max(z, s >= T[2] ? 3 : s >= T[1] ? 2 : s >= T[0] ? 1 : 0); }   // T75: a shape's soft spot (an extra hull piece) shows its own damage first
+    return z; }
   // the marks of one part, in its own drawing frame, from the robot's seed: scratches, which corners crumple, the seam, char spots
   function dgeo(part, R) {
     let G = DG.get(part); if (G) return G;
@@ -444,7 +448,8 @@
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, along = w >= h ? 0 : Math.PI / 2, big = Math.max(w, h);
     const scr = []; for (let k = 0; k < 12; k++) { const sx = x0 + w * (0.08 + 0.84 * r()), sy = y0 + h * (0.08 + 0.84 * r()), a = along + (r() - 0.5) * 0.9 + (r() < 0.3 ? Math.PI / 2 : 0), l = Math.min(0.17, big * (0.14 + 0.24 * r())); scr.push([sx - Math.cos(a) * l / 2, sy - Math.sin(a) * l / 2, sx + Math.cos(a) * l / 2, sy + Math.sin(a) * l / 2]); }
     const vs = base.slice().sort((p, q) => hs(p[0].toFixed(3) + (R.name || '')) % 97 - hs(q[0].toFixed(3) + (R.name || '')) % 97 || p[1] - q[1]);
-    const c1 = vs[Math.floor(r() * vs.length)]; let c2 = c1, bd = -1; for (const p of base) { const d = Math.hypot(p[0] - c1[0], p[1] - c1[1]); if (d > bd) { bd = d; c2 = p; } }
+    let c1 = vs[Math.floor(r() * vs.length)]; let c2 = c1, bd = -1;
+    if (R.ngSoft && (part.kind === 'chassis' || part === R.lid)) { let b2 = 1e9; for (const p of base) { const d = Math.hypot(p[0] - R.ngSoft[0], p[1] - R.ngSoft[1]); if (d < b2) { b2 = d; c1 = p; } } }   // T75: the corner by the shape's soft spot crumples first for (const p of base) { const d = Math.hypot(p[0] - c1[0], p[1] - c1[1]); if (d > bd) { bd = d; c2 = p; } }
     const dash = []; for (let k = 0; k < 6; k++) dash.push(k % 2 ? 0.02 + 0.06 * r() : 0.03 + 0.09 * r());
     const e = Math.floor(r() * base.length), A = base[e], B = base[(e + 1) % base.length], t = 0.3 + 0.4 * r(), s0 = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t], sl = 0.35 + 0.2 * r();
     const s1 = [s0[0] + (cx - s0[0]) * sl * 0.5 + (r() - 0.5) * 0.02, s0[1] + (cy - s0[1]) * sl * 0.5 + (r() - 0.5) * 0.02], s2 = [s0[0] + (cx - s0[0]) * sl, s0[1] + (cy - s0[1]) * sl];
@@ -499,7 +504,7 @@
     const wi = R.internals.find(q => q.key === 'wmotor') || R.internals.find(q => L.dmgZoneOf(q) === 'weapon'), ws = 0.065;
     const weapon = cl(wi ? wi.lp : [R.hl * 0.5, 0], ws).concat(ws);
     const mots = R.internals.filter(q => q.key === 'motor'), mi = mots.length ? mots[Math.floor(r() * mots.length)] : null, drive = cl(mi ? mi.lp : [-R.hl * 0.4, R.hw * 0.5], 0.06).concat(0.06);
-    let body = cl([x0 + w * (0.3 + 0.4 * r()), y0 + h * (0.3 + 0.4 * r())], rr2);
+    let body = cl(R.ngSoft ? R.ngSoft : [x0 + w * (0.3 + 0.4 * r()), y0 + h * (0.3 + 0.4 * r())], rr2);   // (T75: by the shape's soft spot)
     if (Math.hypot(body[0] - weapon[0], body[1] - weapon[1]) < rr2 + ws) body = cl([body[0], weapon[1] > (y0 + y1) / 2 ? y0 + rr2 : y1 - rr2], rr2);
     if (Math.hypot(body[0] - weapon[0], body[1] - weapon[1]) < rr2 + ws) body = cl([weapon[0] > (x0 + x1) / 2 ? x0 + rr2 : x1 - rr2, body[1]], rr2);
     body.push(rr2);
@@ -596,7 +601,7 @@
     ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x + (jo ? jo[0] : 0), p.y + (jo ? jo[1] : 0)); squash(); ctx.rotate(a); ctx.scale(sc, sc);
     // struts holding the side plates
     ctx.fillStyle = '#4A4540';
-    for (const q of mine) if (q.kind === 'armour' && /Left|Right/.test(q.label)) { const sd = q.label.startsWith('Left') ? -1 : 1, [, y0, , y1] = bbox(q.home), yin = sd < 0 ? y1 : y0; for (const xx of [-R.hl * 0.78, R.hl * 0.78]) { const ya = sd * R.hw, yb = yin; ctx.fillRect(xx - 0.025, Math.min(ya, yb), 0.05, Math.abs(yb - ya)); } }
+    for (const q of mine) if (q.kind === 'armour' && /Left|Right/.test(q.label)) { const sd = q.label.startsWith('Left') ? -1 : 1, [px0, y0, px1, y1] = bbox(q.home), yin = sd < 0 ? y1 : y0; for (let xx of [-R.hl * 0.78, R.hl * 0.78]) { xx = Math.max(px0 + 0.06, Math.min(px1 - 0.06, xx)); const ya = yin - sd * 0.15, yb = yin; ctx.fillRect(xx - 0.025, Math.min(ya, yb), 0.05, Math.abs(yb - ya)); } }   // (T75: struts stay on their plate, which can be shorter on an L or T hull)
     if (R.spec.drive === 'legs') drawLegs(R);
     const order = ['wheel', 'armour', 'weapon', 'chassis'];
     for (const kind of order) for (const q of mine) if (q.kind === kind) drawPart(q, fillFor(q, R, i), R, decorate(q, R, i));
@@ -2269,12 +2274,12 @@
   // forces them (the lab's row of levels).
   function portrait(spec, size, o) {
     size = Math.max(32, Math.round(size || 160));
-    const key = size + '|' + JSON.stringify(spec) + (o || V.dmgLv ? '|' + JSON.stringify(o || 0) + (V.dmgLv ? 'L' : '') : '');
+    const key = size + '|' + JSON.stringify(spec) + (o || V.dmgLv || V.ng ? '|' + JSON.stringify(o || 0) + (V.dmgLv ? 'L' : '') + (V.ng ? 'N' : '') : '');
     if (PCACHE.has(key)) return PCACHE.get(key);
     const c = document.createElement('canvas'); c.width = c.height = size;
-    const P = L.create({ a: spec, b: spec, seed: 1 }), R = P.robots[0];
+    const ng = !!((o && o.shapes) || V.dmgLv || V.ng), P = L.create({ a: spec, b: spec, seed: 1, shapes: ng }), R = P.robots[0];   // T75: next-gen pictures show the next-gen body shapes
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    let bR = R; if (spec.flyoffGone || (spec.wear && spec.wear.fo)) { const s2 = Object.assign({}, spec); delete s2.flyoffGone; if (s2.wear) { s2.wear = Object.assign({}, s2.wear); delete s2.wear.fo; } s2.flyoffKeep = true; bR = L.create({ a: s2, b: s2, seed: 1 }).robots[0]; } // T71c: a robot without its piece is framed like the robot as it comes (same scale, same centre)
+    let bR = R; if (spec.flyoffGone || (spec.wear && spec.wear.fo)) { const s2 = Object.assign({}, spec); delete s2.flyoffGone; if (s2.wear) { s2.wear = Object.assign({}, s2.wear); delete s2.wear.fo; } s2.flyoffKeep = true; bR = L.create({ a: s2, b: s2, seed: 1, shapes: ng }).robots[0]; } // T71c: a robot without its piece is framed like the robot as it comes (same scale, same centre)
     for (const q of bR.parts) if (q.attached || q.kind === 'chassis') for (const [x, y] of q.home) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const k = size / (Math.max(x1 - x0, y1 - y0) + 0.3), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, b = R.body, pos = b.getPosition(), ang = b.getAngle();
     const sS = S, sCtx = ctx, sPX = PX;

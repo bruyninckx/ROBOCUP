@@ -13,7 +13,8 @@
   ];
   const BAD = 0.7; // a zone counts as damaged when something in it is lost/dead or below 70%
   // the robot as it stands (an engine robot with the wear applied)
-  function probe(spec) { return L.create({ a: spec, b: spec, seed: 1 }).robots[0]; }
+  const OPT = { shapes: false };   // T75: the next-gen game sets shapes (its robots are built with the next-gen body shapes)
+  function probe(spec) { return L.create({ a: spec, b: spec, seed: 1, shapes: OPT.shapes }).robots[0]; }
   // level 4 parts (engine "ROBOCUS 2.0 LEVEL 4"): legs are wheels (Drive); arm segments, booms, discs, the carousel and its tools,
   // the coil, auger, hook and throwing arm are weapon parts or weapon internals (Weapon); the huge chassis is Body
   const WEAPON_INT = new Set(['wmotor', 'turret', 'arm', 'ring', 'reel', 'coil', 'auger', 'rotor', 'carousel', 'tarm', 'winch', 'boom', 'fang', 'hook', 'beakram', 'nozzle', 'smitharm', 'loader', 'launcher', 'intake', 'aircan', 'crane', 'pogo', 'rails', 'caps', 'spool']);
@@ -172,6 +173,6 @@
   const pieceCost = pc => (PIECE_COST[pc.name] || 0) * Math.min(1, pc.n / (pc.count || 1));
   const chipDead = spec => !!(spec && spec.wear && zones(spec).body.lost.some(l => /chip/i.test(l)));
   const winP = (sa, sb) => 1 / (1 + Math.exp(-(sa - sb)));
-  const API = { ZONES, zones, repairZone, pieceOf, pieceOfSpec, PIECE_COST, PIECE_WINS, PIECE_ZONE, bodyHeal, zoneOfPart, strength, winP, LEVEL, PART, LEG, L4_OFF, ZONE_COST, BODY_COST, wearCost, chipDead, bodyCostOf, markCost, MARK_COST, MARK };
+  const API = { OPT, ZONES, zones, repairZone, pieceOf, pieceOfSpec, PIECE_COST, PIECE_WINS, PIECE_ZONE, bodyHeal, zoneOfPart, strength, winP, LEVEL, PART, LEG, L4_OFF, ZONE_COST, BODY_COST, wearCost, chipDead, bodyCostOf, markCost, MARK_COST, MARK };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Repair2 = API;
 })(typeof window !== 'undefined' ? window : globalThis);
