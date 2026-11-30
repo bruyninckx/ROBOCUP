@@ -1,0 +1,85 @@
+# ROBOCUS: the balance re-measure with next gen on (T79, 30 Nov 2026)
+
+Kev: "remeasure balance yes". Next gen (parts that fly off, damage levels, new body shapes) is in the game since 30 Nov, but the
+matchup table the bookie and the power map read was measured on 21 Nov, without it. This run fights that table again, the way
+the game's fights run now. Run it **after the new shapes for the other 25 robots (T78) are on main**: it measures whatever game is
+in your folder when it runs.
+
+## For Kev: what to do
+
+1. Double-click **play-latest** once (so your ROBOCUS folder has the latest game). Close the game.
+2. Double-click **`tools\rebalance.cmd`** in your ROBOCUS folder.
+3. Leave the window open. **It takes about 3 hours** on your PC (an estimate: see below). One line shows the fights done, the
+   speed and the time left. You can use the PC; it runs at low priority, so it just gets slower.
+4. To stop: close the window. To go on: double-click it again. It keeps every fight it finished and goes on from there.
+5. At the end it says **DONE** and names two files in `rebalance-results\` in your ROBOCUS folder. **Send these two in the chat:**
+   - `rebalance-results.json.gz` (all the results, about 1-2 MB)
+   - `report.md` (the plain-English report: you can read it first)
+
+It changes no game file and does not switch branches: it only writes into `rebalance-results\` (if the physics library is missing
+it installs it in there too, once). If your folder is behind GitHub it says so at the start and asks before it goes on.
+
+## What it measures
+
+- Every robot the game can field (33, at their levels and power dials, the game's part strengths) against every other robot,
+  as they come (no parts, no damage).
+- **Open floor: all 528 pairs. Saws, Killbox, Cage, Ice: every pair of the same level** (99 each), the same coverage as today's table.
+- **384 fights a pair**, sides swapped every other fight: 354,816 fights. Why 384: a pair's win rate is then good to about **±5
+  points** (95% sure, at worst: a 50-50 pair; 1.96 × √(0.25/384) = 0.050). Today's table has 20 fights a pair (±22).
+- The fights run with exactly the options the game gives its fights: it reads them from the game page (`BAL_DEFAULT`: parts that
+  fly off on, wear on, no level boost) and uses the game's own engine and robot files (`src2/`). Body shapes follow the fly-off switch.
+- Every fight has its own fixed seed (from the two robots, the arena and the fight number): no dice. Stopping and starting again
+  gives exactly the same numbers. The fights go in rounds of 16 per pair over all pairs, so if it is stopped early, every pair has
+  about as many fights as any other, and the results so far are usable.
+
+## How long
+
+Measured on the build box (2 slow cores): **1.5 fights a second on one core** (next gen on, open floor, a mix of robots), 3.9 a second
+on 2 workers for the slice below. A Ryzen 7 9800X3D core is about twice as fast, and 15 workers on 8 cores / 16 threads give about
+11 cores' worth: **about 32 fights a second, so about 3 hours** for the 354,816 fights. That is an estimate (never timed on your PC);
+it could be 2-4 hours. The program prints its estimate at the start and, after a minute, the time left at the speed it measures.
+
+## What happens then (Claude)
+
+1. `node tools/damage-lab/rebalance-report.js <the folder or the .gz>` writes the report again (it compares with the table that was
+   in the game when you ran it; `--old=file` for another).
+2. Kev reads the report and says yes.
+3. `node tools/damage-lab/rebalance-apply.js <the .gz>` writes `tools/damage-lab/matrix-data.json` and runs `build.py`
+   (→ `src2/matrix.js`, the Lineup Arena and Contact Lab pages, the files stamp). It refuses a run that is not complete or not
+   every robot (`--merge` puts in only the measured pairs), and a run made with another engine or other robots than the copy it
+   writes into (`--force`). Then: CHANGES line and BUILD string, the checks of AGENTS.md 4.3, merge.
+
+## What it refreshes, and what it does not
+
+**Refreshed** (all of these read the matchup table, `src2/matrix.js`):
+- the bookie's formula odds for robots as they come, and so the base of the odds with parts and damage;
+- what a level gap usually gives, the ⚠️ counter tags (40+ points off the level gap) and the scout chips;
+- the power map: each robot's place (rated from the table), the tough and counter marks, the level-up percentages;
+- the AI's choices where they use those odds;
+- the Lineup Arena's matchup overview.
+
+**Not refreshed** (separate measurements, still from before next gen; each would need its own run with fly-off on):
+
+| Table (where) | What it is | Tool | Re-run? |
+|---|---|---|---|
+| PART_FIT, EPIC, TRIPLE (tabletop-2.html) | great / poor fits, epic combos, giant-slayer builds | combo hunt, `tools\combo-hunt.cmd` (`combo-hunt.js`) | yes, worth it: parts that fly off change which parts help. The hunt fights without fly-off today: it needs `flyoff: true` in its fight first (a small change) |
+| PIECE_WINS (src2/repair.js) | what a lost piece costs in the odds and the power map | `tools/damage-lab/flyoff.js gone <robot>` (docs/robocus-flyoff.md) | already measured WITH fly-off on (T73), but before T78's shapes: re-run for the robots whose shape changed |
+| BODY_COST, DRIVE_LOST, MARK_COST (src2/repair.js) | what carried damage costs | wear-study.js, wear-fit.js, markcost.js | later; smaller effect |
+| LEVEL, PART, LEG, CHIP (src2/repair.js) | the strength model's value of a level, a part, a legendary, a chip | parttest.js, chipfit.js | only if the report shows the level steps moved |
+| ARENA_FIT, FFA_FIT, TEAM_FIT, style tags | arena fits, free-for-all and 2v2 tags | wear-tables.js jobs arenafit, ffa, tv (tag-sim2.js) | later; they too fight without fly-off today |
+
+## Checks (build box, 30 Nov)
+
+- A slice: 6 robots (Buzzkill, Hornet, Thwacker, Angler, Gaucho, Pogo: one or two a level), 19 pairs (15 open floor + one same-level
+  pair on each arena), 32 fights a pair: 608 fights, 2 min 36 s on 2 workers (3.9 a second).
+- The same slice in a second folder, killed after 70 seconds (96 fights on file), started again without options: it said "going on
+  from an earlier start: 96 fights on file, 512 to go", kept the plan and finished. The new table and every fight are identical to
+  the uninterrupted run.
+- Report and apply (with `--merge`) on a scratch copy of the repo: the slice's 19 pairs went into the table, build.py ran (stamp
+  58b34b81 there), and the game started with it: game-sim check 2/2 games finished, 0 page errors. Nothing of the slice is committed.
+- Without Windows: the .cmd could not be run. It has CRLF line ends; the steps it runs (installing planck into
+  `rebalance-results\lib` and finding it with NODE_PATH, the two node commands) were run the same way on Linux.
+- No engine change: stock-fight fingerprint 470f6923 and sync check 89a95280 unchanged.
+
+First look at the slice (32 fights a pair, so rough): Pogo fell most against these five (65% → 45% vs the field), Thwacker rose
+(46% → 56%), Thwacker vs Pogo flipped (35% → 75%). Read it as "what to watch for in the real run", not as results.
