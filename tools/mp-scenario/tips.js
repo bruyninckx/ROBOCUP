@@ -123,17 +123,24 @@ const path = require('path'), fs = require('fs');
     for (const [id, ph, shot] of [['bookie', 'bets', 't66-tip-bookie.png'], ['rarity', 'market', 't66-tip-rarity.png'], ['floor', 'market', 't66-tip-floor.png']]) {
       const seen = {}; ALL.filter(x => x !== id).forEach(x => { seen[x] = 1; });
       const ctx = await ctxNew(1280, 720, { seen }); const p = await open(ctx, '?seed=13&bot=1&tips=1' + (id === 'bookie' ? '&watch=1' : ''), id);   // watch: the bot game has a Bets step (fights in real time)
+      // T77: our seat's bot stops answering in the page itself, at the moment the phase starts (Bets) or the tip's thing is on screen
+      // (Market: the host bid step has no floor). Before, this test set window.__noBot from outside every 250 ms or more: a Bets step
+      // lasts about 0.25 s when the bot plays it (it bets on one tick and locks on the next), so most Bets steps went by unseen or
+      // were locked before the test stopped the bot; the bookie tip (it waits 1.5 s into a quiet phase) then never had its chance, and
+      // a locked Bets step could hold a 30 s question (Swap the Entry after the bets are locked) with nobody answering it.
+      await p.evaluate(([ph, id]) => { let manual = false;
+        Object.defineProperty(window, '__noBot', { configurable: true, set(v) { manual = !!v; },
+          get() { if (manual) return true; const D = window.ROBOCUS_DEBUG, G = D && D.G; return !!(G && !G.over && G.phase === ph && (ph === 'bets' || D.tips.at(id))); } }); }, [ph, id]);
       let ok = false;
       for (let t = 0; t < 300000 && !ok; t += 250) {
         const s = await p.evaluate(([ph, id]) => { const D = window.ROBOCUS_DEBUG, G = D.G;
-          // our seat stops answering once the tip's thing is on screen: the step waits for us (the host bid step of the Market has no floor)
-          if (G.phase === ph && !window.__noBot && D.tips.at(id)) window.__noBot = true;
           const v = document.getElementById('fightView'); if (v && !v.hidden) { const s = v.querySelector('.fv-skip:not([hidden])'); if (s) s.click(); const d = v.querySelector('.fv-done:not([hidden])'); if (d) d.click(); }
           return { cur: D.tips.cur(), ph: G.phase, busy: D.tips.busy(), over: G.over }; }, [ph, id]);
         if (s.cur === id) ok = true;
-        else if ((s.ph !== ph || !(await p.evaluate(id => !!window.ROBOCUS_DEBUG.tips.at(id), id))) && await p.evaluate(() => window.__noBot)) await p.evaluate(() => { window.__noBot = false; });
         else if (s.ph === ph && t % 5000 === 0) say('  ' + id + ': in ' + s.ph + ', busy: ' + s.busy);
-        if (s.ph === ph && s.busy === 'question') await p.evaluate(() => { const bs = [...document.querySelectorAll('#promptBar [data-rk]:not(:disabled)')]; if (bs.length) bs[bs.length - 1].click(); });
+        // with the bot stopped we answer for it: a question in the note (its last button), a box or deal panel (its default answer)
+        if (!ok && s.ph === ph && s.busy === 'question') await p.evaluate(() => { const bs = [...document.querySelectorAll('#promptBar [data-rk]:not(:disabled)')]; if (bs.length) bs[bs.length - 1].click(); });
+        if (!ok && s.ph === ph && s.busy === 'box') { const b = await p.evaluate(() => { const el = ['ivModal', 'dealModal'].map(x => document.getElementById(x)).find(x => x && !x.hidden); const h = el && el.querySelector('h3'); window.ROBOCUS_GAME.closeModals(); return h ? h.textContent : '?'; }); say('  ' + id + ': closed a box in ' + s.ph + ' for the stopped bot: ' + b); }
         if (s.over) break;
         await p.waitForTimeout(250);
       }

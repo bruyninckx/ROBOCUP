@@ -10,6 +10,15 @@ that passed when run again alone is marked *flaky* below, not counted as a bug.
 
 What Kev does next: `docs/robocus-two-pc-test.md` (his two-PC session). What friends get: `docs/playtest-kit.md` Part 1.
 
+**Since then (30 Nov, T76 / T77).** The game on `main` now has the next-gen fights: pieces that fly off (and stay lost, with a red
+tag on the card, until the zone is repaired in Upkeep at a broken zone's price), damage drawn new / scuffed / dented / torn open,
+and new body shapes for eight robots. BUILD "tabletop 2.1 2026-11-30c", files stamp **783275c5** (the 41c0103e above is old).
+Checks on the merged game (T76): fingerprint 470f6923 and sync check 89a95280 (engine default off), game-sim 2/2, mp-test OK with
+0 desyncs (x3), scenarios trading-floor, rejoin, stand-in, host-reload OK. The tips scenario's "bookie tip shows in Bets" check
+failed in some runs: that was the test (it stopped its bot too late in a Bets step that lasts about a quarter of a second for a
+bot), not the game; fixed in the test (T77, 10 of 10 runs pass). Not measured again yet: the bookie's formula table and the power
+map (still from fights before next gen). What to try on two PCs: `docs/robocus-two-pc-test.md`, "New since 30 Nov".
+
 ## 1. Results
 
 First run on main 142c8ac (before any fix), then again after the fixes (rebased on main 2d91339 with T62 and T65).

@@ -135,7 +135,7 @@ summary{cursor:pointer;font-weight:700;color:#fff;min-height:28px}
   <li>Robots, Mechanics and Security Bots that were exhausted become ready again.</li>
   <li>Income: +1 credit per Mechanic. Cost: 1 credit for your first robot (extra robots are free).</li>
   <li>Draw 3 Intrigue cards.</li>
-  <li><b>Repairs.</b> A robot's damage is shown in three zones: ⚙ Drive, ⚔ Weapon, ⛨ Body. Body parts that are still attached heal to half for free. Beyond that, a damaged zone costs 1 repair action and a broken zone costs 2. Each Mechanic gives 1 action and is then exhausted for the round. Out of Mechanics: 2 credits per action. A team that lost last round's fight gets 1 free action.</li>
+  <li><b>Repairs.</b> A robot's damage is shown in three zones: ⚙ Drive, ⚔ Weapon, ⛨ Body. Body parts that are still attached heal to half for free. Beyond that, a damaged zone costs 1 repair action and a broken zone costs 2. A robot that lost a piece in its fight (a red tag on its card) has that zone broken: the repair puts the piece back. Each Mechanic gives 1 action and is then exhausted for the round. Out of Mechanics: 2 credits per action. A team that lost last round's fight gets 1 free action.</li>
   <li><b>The garage.</b> Move parts between your robots and your Stash: click a part, then a slot on another robot or the parts rack. Taking a part off costs 1 credit, putting one on 1 credit (a legendary 2 + 2), so robot to robot is 2 (legendary 4). The moves go on a garage bill; nothing is paid until you lock it in (Done locks it too). The others see your changes after you lock. A broken part (from a broken zone) needs 1 repair action before it can go on.</li>
   </ul>
   <span class="sp"><b>Spartacus:</b> ready your cards, balance the ledger (slaves pay, gladiators cost), draw 3. New here: repairs, because robots stay hurt where gladiators just had an injury token.</span></li>
@@ -230,6 +230,9 @@ summary{cursor:pointer;font-weight:700;color:#fff;min-height:28px}
 
 <h2 id="s6"><span class="no">06</span>Robots, parts and damage</h2>
 <p>A robot has no stat block. It is a <b>machine</b>: chassis, armour plates, a lid, wheels or tracks, drive motors, a battery, a radio, a processor chip and a weapon. Hits take off real parts, and what is gone stays gone until you repair that zone. Hits also bend, crack and saw metal: a bent spinner bar wobbles, a plate bent into a wheel drags on it, a cracked part takes more damage. Bends, cracks and saw cuts stay too, until you repair that zone.</p>
+<p><b>Pieces that fly off.</b> Every robot can lose its own piece in a fight: Gyro its shell, Buzzkill one arm of its bar, Scavenger its hopper, Tarantula up to three legs. The piece lies on the floor for the rest of the fight, and the robot fights differently without it. After the fight the robot's card shows it without the piece, with a <span class="tag r">red tag</span> that names it (SHELL LOST). Its zone counts as broken (the Weapon; Tarantula's legs: the Drive) until you repair that zone in Upkeep, at the price of a broken zone. Hover the tag to see what the robot does without it.</p>
+<p><b>Damage you can see.</b> Each zone is drawn at one of four levels: <b>new</b>, <b>scuffed</b>, <b>dented</b>, <b>torn open</b> (a counted-out robot is a sooty wreck). You see it on the robot in the fight and on its card, and the zone tag says it too (⚔ WEAPON · DENTED · 42%). A repaired zone looks new again.</p>
+<p><b>Body shapes.</b> Eight robots have their own shape, and it counts in the fight: Bricklayer is wide, Hornet narrow, Vertigo a wedge, Thwacker round, Snapjaw an L, Buzzkill a T, Angler a fork open at the back; Thumper stays square. Snapjaw's arm, Buzzkill's tail and Angler's prongs are weak spots that can be torn off. The other 25 robots keep their old shape for now.</p>
 <table>
 <tr><th>Level</th><th>What</th><th>Where from</th></tr>
 <tr><td>Level 0 · starters</td><td>9 classic one-weapon robots, roughly even. You are dealt 2 and keep 1; all picks are revealed together.</td><td>Setup</td></tr>
@@ -256,11 +259,12 @@ summary{cursor:pointer;font-weight:700;color:#fff;min-height:28px}
 <tr><td>Drive broken</td><td>9%</td></tr>
 <tr><td>Weapon broken</td><td>10%</td></tr>
 </table>
+<p class="note">Measured before pieces could fly off (30 Nov); not measured again yet.</p>
 <p>So: always fix the Drive and the Weapon. A broken Body is survivable for most robots, <b>unless the red 🧠 CHIP FRIED strip is showing</b>: then the robot fights on backup control and loses nearly everything until its Body is repaired.</p>
 <p>A full garage (3 robots) can still bid on a robot: if you win, you trade one in for 1 credit plus its level, and its parts go to your Stash (broken from a broken zone).</p>
 
 <h2 id="s7"><span class="no">07</span>Three fights</h2>
-<p>Three short clips from the real fight engine, each to make one point. The rest you should find out at the table.</p>
+<p>Three short clips from the real fight engine, each to make one point. The rest you should find out at the table. (The clips were recorded before 30 Nov: no pieces fly off in them, and Vertigo in clip 3 still has its old square body, it is a wedge now.)</p>
 
 <figure class="clipfig"><img src="media/rules/weapon-beats-level.gif" alt="Thumper hammers Mincer until its chassis gives way" width="300" height="300" loading="lazy">
 <figcaption><b>1. Weapon beats level.</b> Blue is Thumper, a level 0 starter. Orange is Mincer, level 1, which has to drive its twin saws into you nose first. A hammer comes down on exactly that nose. Thumper wins this 19 times in 20. The bookie marks pairings like this with a <span class="tag g">🎯 Counter pick</span> tag, and there are about 150 of them.</figcaption></figure>
@@ -324,6 +328,7 @@ summary{cursor:pointer;font-weight:700;color:#fff;min-height:28px}
   <div class="legend"><span>row loses</span><i></i><span>row wins</span><span style="margin-left:auto">gold lines = level borders</span></div>
   <div class="read" id="mxRead">Tap or hover a cell to see the matchup.</div>
 </div>
+<p class="note">The chart and the table under it are from fights before pieces could fly off and before the new body shapes (30 Nov); they have not been measured again yet.</p>
 <table class="num">
 <tr><th>Lower level wins…</th><th>vs L1</th><th>vs L2</th><th>vs L3</th><th>vs L4</th></tr>
 <tr><td>Level 0</td><td>34%</td><td>27%</td><td>12%</td><td>9%</td></tr>
