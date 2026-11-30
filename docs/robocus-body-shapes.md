@@ -1,4 +1,4 @@
-# ROBOCUS next gen: different body shapes (T75: the first eight; T78a: thirteen more, 30 Nov 2026)
+# ROBOCUS next gen: different body shapes (T75: the first eight; T78a: thirteen more; T78b: the last twelve, 30 Nov 2026)
 
 Kev: "perhaps also try to change the current robots slightly by changing their shapes, some L shape, some rectangular, narrow, wide etc
 etc, to have more differentation". Branch `claude/body-shapes` (from `claude/damage-levels`, for `nextgen`; **not for `main`**).
@@ -181,26 +181,114 @@ re-measure (T79).
   (the thirteen, old and new; Gyro with its shell off, else nothing would show), `t78a-all-shapes.png` (all 21 reshaped robots and Thumper),
   `t78a-fight-<robot>.png` (each in a fight).
 
-## Proposal for the other twelve robots (T78b, not built)
+## T78b: the last twelve robots (30 Nov 2026, in the real game)
 
-So far (21 reshaped + Thumper): round family 3 (Thwacker, Gyro, Yoyo's drum), U / fork 2 (Angler, Mincer), one each of square, wide, narrow,
-bullet, wedge, L, T, stepped, hexagon, asymmetric, cross, anvil, diamond, H, boat, arrow. With the twelve below no shape is used more than five
-times, and two robots with the same shape differ in proportions.
+Kev: "start new body shape for 25, don't change rules page". Branch `claude/t78b` (from `main`). Same rules as before: same weight, about the
+same size (outline area within about 15% of the old one), the same weapon, real in the fight (collision outline, where the weight, the wheels
+or tracks and the plates sit), engine default off. All twelve use the `exact` rules of T78a from the start (side plates along all the wheels).
+Started from the proposal; changed: Grandmaster an oval (the disc was too strong, see tuning), Orbiter's notches made real (four small rim
+lobes), Tarantula's hexagon has a narrow back so it differs from Popcorn's.
 
-| Robot | Suggested shape | Why | Count after |
+| Robot | Shape | Why this robot | Its soft spot |
 |---|---|---|---|
-| Grandmaster | round | its carousel of tools runs round a round hull | round 4 |
-| Orbiter | round (a disc with two notches in the flanks where the blades dock) | a top; the notches make it differ from the others | round 5 |
-| Hydra | wide, low and broad (huge, on tracks) | the arm on a turret ring | wide 2 |
-| Lodestone | horseshoe (a U open at the front, round at the back) | a horseshoe magnet | U 3 |
-| Scavenger | L, the long arm on the right (Snapjaw's is on the left), the intake in the open corner | the hopper on the long arm | L 2 |
-| Slingshot | narrow / long with a pointed prow | it flings itself prow first like a dart | narrow 2 |
-| Railgun | narrow / long, straight-sided, a squared nose | long rails down its length | narrow 3 |
-| Tarantula | hexagon, long axis across (a spider's body between six legs) | wider than long, unlike Popcorn's | hexagon 2 |
-| Jukebox | arch: a box with a rounded front | a jukebox seen from above | arch 1 |
-| Pogo | cross with short feet (four stubby arms, all the same) | it lands on its feet any way up; unlike Wrecker's long spine | cross 2 |
-| Rotisserie | H with a wide front notch | it grabs robots into the notch, onto the spit | H 2 |
-| Trebuchet | wedge, a long low one | the scoops slide under | wedge 2 |
+| Grandmaster | oval (round, smooth; tuned from a disc) | its carousel of tools runs round the rim | the back, by the carousel drive |
+| Orbiter | coin with a notch in each flank | a top; its two blades dock in the notches | the four **Rim lobes** (12% of the chassis's hit points each, can be torn off) |
+| Hydra | wide and low (0.88 x as long, 1.14 x as wide), big chamfers | a broad turret base on its tracks; the arm and the side heads swing over it | the back chamfer |
+| Lodestone | horseshoe: round at the back, two poles at the front either side of the drum | a horseshoe magnet | the two **Poles** (35%, can be torn off) |
+| Scavenger | L: the long arm down its right side (Snapjaw's is on the left), the hopper on the arm | the intake needs the full-width front; the hopper rides on the arm | the **Hopper arm** (40%, can be torn off) |
+| Slingshot | narrow coffin (1.08 x as long, 0.92 x as wide), tapered at both ends | it flings itself prow first like a dart | the tapered tail |
+| Railgun | narrow, long and straight (1.2 x as long, 0.78 x as wide), square nose, back corners cut | a long carriage for the rails | the cut back corner |
+| Tarantula | hexagon across (0.88 x as long, 1.14 x as wide): widest at the middle legs, a narrow back | a spider's body between six legs (Popcorn's hexagon is even front to back) | the narrow back |
+| Jukebox | arch: a box with a round front | a jukebox | the back corner |
+| Pogo | cross with four short equal feet; the wheels sit in the notches between them | it lands on its feet whichever way it comes down (Wrecker's cross has a long spine) | the four **Feet** (18%, can be torn off) |
+| Rotisserie | H with a notch in front (tuned: shallower) and a shallow one behind | the pincers on the horn tips pull robots into the notch, over the flame | the **Spit horns** and **Heels** (22% each, can be torn off) |
+| Trebuchet | long wedge (1.06 x as long): full width to the middle, then narrowing to the nose | the scoops slide under | the nose shoulder |
+
+New in the engine (`tools/damage-lab/engine.js`, `NG_BODY`, all next-gen only): `plateSplit` (Scavenger): where a wheel sits tucked into the
+open corner of an L, that side gets two plates, each close outside its own wheels ("Left armour" and "Left armour (corner)", the side plate's
+weight and hit points shared by length), so the plate does not cover the open corner and the tucked wheel is still shielded. `hopper`: where
+Scavenger's hopper is drawn (on its arm; `src2/view.js`). Breakaway feeds: hits on Lodestone's poles, Scavenger's arm, Orbiter's lobes, Pogo's
+feet, Rotisserie's horns and heels count as chassis hits there (before, as armour). Hull pieces are named so they never start with
+Left/Right/Front/Rear (the engine finds a side's plate by that word).
+
+Every breakaway piece still works and is drawn on the new body: it comes off in 35-62% of the fights below, and all 33 robots were drawn without
+their piece on the new bodies and looked at (`t78b-all-gone.png`): Hydra's two side-head stumps sit on the new front corners, Tarantula's leg
+stumps on the hexagon's sides, Pogo's burst casing on the cross, Scavenger's broken hopper on its arm.
+
+### Numbers (switch on, open floor, the tuned lineup)
+
+Same method as T78a: each robot against all 32 others, 8 seeds, sides swapped every other seed, **256 fights with its old shape and the same
+256 with the new one** (paired; "before" = `main` as it is, the 21 shapes in, these twelve not; `BATCH=Grandmaster,...,Trebuchet node
+tools/damage-lab/shapes-ng.js all 8 0/2` and `1/2`, then `report`). Second full run, after tuning (6144 fights); Slingshot's row is its own
+256 after-fights with its tuned shape (the others meet Slingshot in 8 of their 256 fights). ± is the 95% range.
+
+| Robot | Shape | Win before | after | change | Counted out before / after | Soft-spot piece torn off | Breakaway piece off before / after | Body torn open before / after |
+|---|---|---|---|---|---|---|---|---|
+| Grandmaster | oval | 71.9% ± 5.5 | 72.7% ± 5.5 | +0.8 ± 6.6 | 11.7% / 9.4% | - | 41% / 41% | 8% / 7% |
+| Hydra | wide | 62.5% ± 5.9 | 60.2% ± 6.0 | -2.3 ± 6.3 | 18.4% / 23.0% | - | 62% / 55% | 25% / 17% |
+| Scavenger | L (tuned) | 69.5% ± 5.6 | 62.5% ± 5.9 | -7.0 ± 6.5 | 17.6% / 16.8% | 9% | 41% / 48% | 12% / 8% |
+| Slingshot | coffin (tuned) | 60.5% ± 6.0 | 57.8% ± 6.1 | -2.7 ± 6.5 | 11.3% / 12.9% | - | 50% / 57% | 9% / 9% |
+| Tarantula | hexagon across | 66.4% ± 5.8 | 60.2% ± 6.0 | -6.3 ± 6.4 | 9.4% / 15.2% | - | 68% / 62% | 22% / 25% |
+| Jukebox | arch | 77.7% ± 5.1 | 75.8% ± 5.2 | -2.0 ± 6.5 | 8.2% / 11.7% | - | 36% / 35% | 12% / 12% |
+| Lodestone | horseshoe | 73.8% ± 5.4 | 72.3% ± 5.5 | -1.6 ± 5.7 | 10.9% / 14.8% | 26% | 48% / 52% | 19% / 11% |
+| Orbiter | notched coin | 78.5% ± 5.0 | 76.2% ± 5.2 | -2.3 ± 6.6 | 11.7% / 13.3% | 24% (any of 4) | 41% / 50% | 8% / 6% |
+| Pogo | cross | 68.8% ± 5.7 | 63.3% ± 5.9 | -5.5 ± 5.8 | 13.3% / 12.9% | 47% (any of 4) | 52% / 52% | 23% / 20% |
+| Railgun | long straight | 73.8% ± 5.4 | 72.7% ± 5.5 | -1.2 ± 6.6 | 14.8% / 16.0% | - | 34% / 37% | 11% / 10% |
+| Rotisserie | H (tuned) | 71.1% ± 5.6 | 75.4% ± 5.3 | +4.3 ± 6.4 | 9.4% / 7.4% | 43% (any of 4) | 32% / 41% | 18% / 10% |
+| Trebuchet | long wedge (tuned) | 72.7% ± 5.5 | 71.9% ± 5.5 | -0.8 ± 5.7 | 11.3% / 12.5% | - | 55% / 46% | 17% / 16% |
+
+**Tuning (the shape, never the weapon).** First full run (6144 fights): Trebuchet **-14.8 ± 6.5** (counted out 11% -> 27%: its wedge narrowed
+from the middle, so the front wheels were tucked in; 1.12 long), Scavenger **-14.5 ± 7.0** (a long thin arm, a big open corner), Grandmaster
+**+9.8 ± 6.1** (a true disc, 0.93 of its length across), Rotisserie **+9.0 ± 6.4** (a notch twice as deep), Slingshot -7.4 (-8.6 in the second
+run). Each tried as 256 after-fights against the same "before" fights: Trebuchet full width to the middle, a 0.7 nose, 1.06 long: 0.0; Scavenger
+a shorter, wider arm: -4.7 (a tougher arm did not help); Grandmaster an oval of its old size -0.8 (a bigger disc still +7.0); Rotisserie: cutting
+the hull pieces' hit points did NOT help (12%: +10.2), a shallower notch did: +4.7; Slingshot 1.08 x 0.92 with a 0.85 nose: -2.7. Tarantula
+(-6.3) was left as it is (inside the 8 points; not "fixed" by its shape).
+
+What changed in how they fight (one line each):
+- Grandmaster (oval): the same.
+- Hydra (wide): fights 7 s shorter, flipped less (1.6 -> 1.3 a fight), counted out a bit more; its side heads come off less often (62 -> 55%).
+- Scavenger (L): -7: loses its arm in 9% of fights; its hopper breaks more often (41 -> 48%): hits on the arm feed it.
+- Slingshot (coffin): about the same; fights a few seconds longer (it is pinned on walls longer).
+- Tarantula (spider): -6: counted out more (9 -> 15%), probably because the narrow back puts its rear legs closer in. Where it stands: -5.5 after batch A,
+  -6.3 from its own shape now: together about 12 points below where it was before body shapes (66% -> about 60% against this field).
+- Jukebox (arch): the same; flipped a bit more.
+- Lodestone (horseshoe): the same; loses a pole in a quarter of fights; its body is torn open less (19 -> 11%: the poles take those hits).
+- Orbiter (notched coin): the same; loses a rim lobe in a quarter of fights, its rotor lock a bit more often (41 -> 50%).
+- Pogo (cross): -5.5: loses a foot in almost half of fights (small pieces, often hit).
+- Railgun (long straight): the same; pinned on walls a bit longer.
+- Rotisserie (H): +4: KO'd less (27 -> 20%): the horns and heels soak hits; its fuel tanks come off more (32 -> 41%).
+- Trebuchet (long wedge): the same; its arm snaps less often (55 -> 46%).
+
+The rest of the field, most moved (each opponent's change in its 96 fights against these twelve; whole field = x 96/256): Bricklayer
++14.6 ± 12.6 (whole field +5.5), Scythe +12.5 ± 7.8 (+4.7), Yoyo +10.4 ± 11.0 (+3.9).
+
+### Checks (T78b)
+
+- Switch off (the engine's default): stock-fight fingerprint 470f6923, sync check TOTAL CODE 89a95280, the twelve robots' own switch-off fights
+  (384, each against all 32, `shapes-off-check.js`, two engine copies) bit-identical to `main`.
+- `game-sim` check and `mp-test`: see PROGRESS.md (30 Nov, T78b).
+- Pictures (`TAG=t78b node tools/levels-shots.js /home/claude/out shapesB|allshapes`, `GONE=1 ... allshapes`, `fightsB <robot:opponent:s,...>`):
+  `/home/claude/out/t78b-shapes-before-after.png` (the twelve, old and new), `t78b-all-shapes.png` (all 33), `t78b-all-gone.png` (all 33 without
+  their breakaway piece), `t78b-fight-<robot>.png` (each in a fight).
+
+## All 33 body shapes (next gen, in the game)
+
+No shape more than five times; robots with the same shape differ in proportions.
+
+| Shape family | Robots |
+|---|---|
+| square | Thumper (the reference) |
+| round (5) | Thwacker (round octagon), Gyro (round inside its shell), Yoyo (short wide drum), Grandmaster (long oval), Orbiter (coin with notched flanks) |
+| narrow / long (3) | Hornet (wedge nose), Slingshot (coffin), Railgun (long straight) |
+| U / fork / horseshoe (3) | Angler (open at the back), Mincer (open at the front), Lodestone (horseshoe, round back) |
+| wide (2) | Bricklayer, Hydra (chamfered) |
+| wedge (2) | Vertigo, Trebuchet (long) |
+| L (2) | Snapjaw (arm on the left), Scavenger (arm on the right, shorter and wider) |
+| hexagon (2) | Popcorn (even), Tarantula (across, narrow back) |
+| cross (2) | Wrecker (long spine, two arms), Pogo (four short feet) |
+| H (2) | Pincher (notch front and back), Rotisserie (front notch, shallow back notch) |
+| one each | Buzzkill T, Forklift stepped, Scythe asymmetric, Blacksmith anvil, Corkscrew bullet, Mauler diamond, Whaler boat, Gaucho arrow, Jukebox arch |
 
 ## Questions for Kev
 
@@ -214,3 +302,9 @@ T78a (thirteen more):
 5. The side plates now run along all the wheels on the new shapes (without that, robots with a slim front lost their front wheels). That hides
    a bit of the outline (Popcorn's hexagon, Wrecker's cross). Fine?
 
+T78b (the last twelve):
+6. Grandmaster's new shape (an oval) is close to its old rounded one: a true disc won about 10 points more. Keep the oval, or take the disc
+   and accept a stronger Grandmaster?
+7. Rotisserie's notch had to be made shallow (the deep one won 9 points): fine as it is?
+8. Tarantula is now about 12 points below where it was before body shapes (its own shape -6, the other new shapes -5.5): leave that to the
+   balance re-measure (T79), or give it a less narrow back?
