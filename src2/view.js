@@ -266,6 +266,7 @@
     for (const R of S.robots) {
       const b = R.body;
       const wp = lp => b.getWorldPoint(planck.Vec2(lp[0], lp[1]));
+      if (!R.inPit && dlvOn()) dmgEmit(R, dt, wp);   // T74
       if (!R.alive && !R.inPit && Math.random() < dt * 14) { const p = b.getPosition(); smoke(p.x + (Math.random() - 0.5) * 0.3, p.y + (Math.random() - 0.5) * 0.3, true, 0.1); }
       for (const q of R.internals) {
         if (R.inPit) break;
@@ -290,9 +291,10 @@
   function bbox(vs) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of vs) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; }
   // draws one part in its body's local frame (ctx already transformed)
   function drawPart(part, fill, R, extra) {
-    path(part.outline);
+    const dl = partLv(part, R), ol = dl >= 2 ? dmgOl(part, R, dl) : part.outline;   // T74: the damage level of the part's zone (next gen)
+    path(ol);
     ctx.fillStyle = fill; ctx.fill();
-    ctx.save(); path(part.outline); ctx.clip();
+    ctx.save(); path(ol); ctx.clip();
     if (extra) extra();
     const f = part.attached ? Math.max(0, part.hp / part.maxHp) : 0.3;
     if (f < 1) { ctx.fillStyle = `rgba(45,30,15,${(1 - f) * 0.35})`; ctx.fillRect(-2, -2, 4, 4); }
@@ -304,8 +306,12 @@
     }
     if (part.bends || part.cracks || part.grooves || part.kinks) drawWear(part);
     if (part.heat > 25) { ctx.fillStyle = `rgba(255,${120 - part.heat * 0.5},20,${Math.min(0.55, (part.heat - 25) / 150)})`; ctx.fillRect(-2, -2, 4, 4); }
+    if (dl) dmgMarks(part, R, dl, ol);
+    if (R && R.lid === part && part.attached && dlvOn()) dmgLid(R);
+    if (R && R.spec && !R.alive && part.attached && dlvOn()) dmgSoot(part, R);
     ctx.restore();
-    path(part.outline); ctx.lineWidth = PX * 2.2; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
+    path(ol); ctx.lineWidth = PX * 2.2; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
+    if (dl >= 3 && part.kind === 'wheel' && !part.leg) dmgFlap(part, R);
   }
   // ---------- wear (T41: on in the game): cracks, bends, saw grooves (ported from tools/damage-lab/ui.js; keep the two in step) ----------
   function crackPath(c, w, col, ox, oy) {
@@ -355,11 +361,13 @@
   function fillFor(part, R, i) {
     if (part.kind === 'chassis') return R.flipped ? '#4A4540' : R.alive ? TC(i).col : TC(i).dark;
     if (part.kind === 'wheel') return part.leg ? '#4A4540' : RUBBER;
+    if (part.ext) return R.flipped ? '#4A4540' : R.alive ? TC(i).col : TC(i).dark;   // T75: an extra hull piece (L arm, T tail, fork prongs) is the robot's own hull colour
     if (part.kind === 'armour') return { rubber: '#34302C', spring: '#D4AF37', spiked: '#8E9088', fibre: 'rgba(79,163,160,0.85)' }[part.bumper] || STEEL;
     if (part.key === 'spear') return '#C9CBC4';
+    if (part.key === 'stump') return '#8C8F86';   // T69: Hornet's blunt spear stump
     if (part.key === 'glove') return '#6F7369';
     if (part.key === 'blade') return '#B9BBB4';
-    if (part.key === 'flipper') return '#D9B43A';
+    if (part.key === 'flipper') return part.bare ? '#A9ADA8' : '#D9B43A';   // (T67: a bare flipper, its teeth plate gone, is plain steel)
     if (part.key === 'wedge') return '#7D8078';
     if (part.key === 'drum') return '#8C8F86';
     if (part.key === 'jaws') return '#6F7369';
@@ -376,6 +384,7 @@
         if (dk === 'tracks') { ctx.fillStyle = '#6F7169'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.2; const r = (y1 - y0) * 0.38; for (const xx of [x0 + r * 1.3, (x0 + x1) / 2, x1 - r * 1.3]) { ctx.beginPath(); ctx.arc(xx, (y0 + y1) / 2, r, 0, 6.29); ctx.fill(); ctx.stroke(); } }
         else if (dk === 'omni') { ctx.strokeStyle = '#9A9C94'; ctx.lineWidth = PX * 2.2; const sp = part.slot ? part.slot.spin : 0, st = 0.03, off = ((sp * 0.05) % st + st) % st; for (let x = x0 - st + off; x < x1 + st; x += st) { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x + (y1 - y0) * 0.8, y1); ctx.stroke(); } }
       }
+      else if (part.ext) { const [x0, y0, x1, y1] = bbox(part.home); if (!R.flipped) { ctx.strokeStyle = TC(i).dark; ctx.lineWidth = PX * 1.6; ctx.strokeRect(x0 + 0.04, y0 + 0.04, x1 - x0 - 0.08, y1 - y0 - 0.08); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x0, y0, x1 - x0, 0.035); } for (const [bx, by] of [[x0 + 0.03, y0 + 0.03], [x1 - 0.03, y0 + 0.03], [x0 + 0.03, y1 - 0.03], [x1 - 0.03, y1 - 0.03]]) bolt(bx, by); }   // T75: its frame and bolts
       else if (part.kind === 'armour') {
         const [x0, y0, x1, y1] = bbox(part.verts), lx = x1 - x0 > y1 - y0, bk = part.bumper || 'steel';
         if (bk === 'rubber') { ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = PX * 2; for (let t = 0; t < 1; t += 0.08) { ctx.beginPath(); if (lx) { ctx.moveTo(x0 + (x1 - x0) * t, y0); ctx.lineTo(x0 + (x1 - x0) * t, y1); } else { ctx.moveTo(x0, y0 + (y1 - y0) * t); ctx.lineTo(x1, y0 + (y1 - y0) * t); } ctx.stroke(); } }
@@ -383,7 +392,11 @@
         else if (bk === 'fibre') { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = PX; for (let t = -1; t < 2; t += 0.06) { ctx.beginPath(); ctx.moveTo(x0 + (x1 - x0) * t, y0); ctx.lineTo(x0 + (x1 - x0) * (t + 0.05), y1); ctx.stroke(); } }
         else { ctx.fillStyle = 'rgba(255,255,255,0.18)'; lx ? ctx.fillRect(x0, y0, x1 - x0, (y1 - y0) * 0.3) : ctx.fillRect(x0, y0, (x1 - x0) * 0.3, y1 - y0); }
       }
-      else if (part.key === 'spear') { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(R.hl, -0.012, 0.6, 0.012); }
+      else if (part.key === 'spear') { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(R.hl, -0.012, 0.6, 0.012); if (R.foChip) { const [, , tx] = bbox(part.verts); ctx.fillStyle = '#17120D'; ctx.beginPath(); ctx.moveTo(tx - 0.09, -0.004); ctx.lineTo(tx - 0.05, 0.02); ctx.lineTo(tx - 0.07, 0.03); ctx.closePath(); ctx.fill(); } }   // (T69: a chip in the tip before it breaks)
+      else if (part.key === 'stump') { const [x0, y0, x1, y1] = bbox(part.verts); ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2; ctx.beginPath(); for (let k = 0; k <= 6; k++) { const y = y0 + (y1 - y0) * k / 6; k ? ctx.lineTo(x1 - (k % 2) * 0.025, y) : ctx.moveTo(x1, y); } ctx.stroke(); }   // T69: the broken end of the stump
+      else if (part.key === 'sweeper' && part.bare) { ctx.fillStyle = '#17120D'; path([[0.36, -0.034], [0.4, -0.02], [0.37, -0.005], [0.405, 0.012], [0.37, 0.034]]); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0.02, -0.012, 0.32, 0.01); for (const x of [0.1, 0.22]) bolt(x, 0); }   // T71a: Scythe's bare pole, torn where the blade was
+      else if (part.key === 'sweeper' && R && R.fo && !part.foChip) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.moveTo(0.32, -0.075); ctx.lineTo(0.62, -0.07); ctx.lineTo(0.645, 0); ctx.stroke(); ctx.fillStyle = '#4A4540'; ctx.fillRect(0.3, -0.06, 0.03, 0.12); }   // T71a: the scythe blade (bright edge), clamped onto the arm
+      else if (part.key === 'sweeper' && part.foChip) { ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.moveTo(0.37, -0.07); ctx.lineTo(0.39, -0.03); ctx.lineTo(0.37, 0.0); ctx.lineTo(0.395, 0.04); ctx.stroke(); }   // T71a: a crack across the blade before it snaps
       else if (part.key === 'ball') { ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(-0.03, -0.03, 0.04, 0, 6.29); ctx.fill(); }
       else if (part.kind === 'chassis') {
         const [x0, y0, x1, y1] = bbox(part.home);
@@ -402,11 +415,156 @@
         }
       } else if (part.key === 'wedge') { ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = PX * 1.5; for (let k = -0.6; k < 0.6; k += 0.07) { ctx.beginPath(); ctx.moveTo(R.hl, k); ctx.lineTo(R.hl + 0.3, k + 0.05); ctx.stroke(); } ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(R.hl + 0.26, -0.7, 0.02, 1.4); }
       else if (part.key === 'drum') { const ph = ((R.drumSpin || 0) % 0.06); ctx.fillStyle = 'rgba(0,0,0,0.25)'; for (let x = R.hl - 0.06 + ph; x < R.hl + 0.25; x += 0.06) ctx.fillRect(x, -0.6, 0.015, 1.2); ctx.fillStyle = '#E4E1DA'; for (const y of [-0.22, 0, 0.22]) ctx.fillRect(R.hl + 0.17, y - 0.03, 0.04, 0.06); }
+      else if (part.key === 'flipper' && part.bare) { ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = PX * 1.5; for (const y of [-0.22, 0, 0.22]) { ctx.beginPath(); ctx.arc(R.hl + 0.05, y, 0.012, 0, 6.29); ctx.stroke(); } } // T67: bare flipper, the empty bolt holes of the teeth plate
       else if (part.key === 'flipper') { ctx.fillStyle = INK; for (let y = -0.3; y < 0.3; y += 0.12) { ctx.beginPath(); ctx.moveTo(R.hl + 0.04, y); ctx.lineTo(R.hl + 0.12, y + 0.05); ctx.lineTo(R.hl + 0.04, y + 0.1); ctx.fill(); } ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.moveTo(R.hl + 0.01, -0.5); ctx.lineTo(R.hl + 0.01, 0.5); ctx.stroke(); }
       else if (part.key === 'blade') { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-0.55, -0.045, 1.1, 0.02); }
     };
   }
 
+  // ---------- T74 (next gen, Kev 30 Nov: "a level-type visual destruction system, where robots get damaged progressively, visually
+  // obvious"): every zone (drive, weapon, body) is drawn in four steps, from the engine's read-only L.dmgLevels(R): 0 new, 1 scuffed (scratches,
+  // paint worn off the edges to bare metal), 2 dented (crumpled corners, an open seam, popped bolts, a spark now and then), 3 torn open (a
+  // hole in the top plate with the robot's own insides showing, smoke, a broken track or shredded tyre); a robot counted out is a wreck
+  // (sooty, embers, burning). Drawing only. Every mark sits where a per-robot seed (its name and the part) puts it, on that part's own
+  // outline, so it is the same picture on every screen and between fights; sparks and smoke puffs are passing particles like all others here.
+  // On with the next-gen switch (a fight with flyoff on), RobocusView.V.dmgLv (the game's portraits), or a forced level (the lab row).
+  let DLV_FORCE = null, DLV_ON = false, PORTRAIT = false;
+  const dlvOn = () => !!(S && (S.fo || V.dmgLv || DLV_ON || DLV_FORCE) && L.dmgLevels && !V.dmgOff);   // (V.dmgOff: for measuring the frame time without it)
+  const DLC = new WeakMap(), DG = new WeakMap(), DSP = new WeakMap(), DPREV = new WeakMap();
+  function dlvOf(R) {
+    if (DLV_FORCE) return DLV_FORCE;
+    const c = DLC.get(R); if (c && c.t === S.t && c.f === frameN) return c.v;
+    const v = L.dmgLevels(R); DLC.set(R, { t: S.t, f: frameN, v }); return v;
+  }
+  function hs(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+  const rseed = R => hs((R.spec && R.spec.preset) || R.name || 'robot');
+  function partLv(part, R) { if (!R || !R.spec || !part.attached || part.kind === 'internal' || !dlvOn()) return 0; const v = dlvOf(R); if (!v) return 0; const z = v[L.dmgZoneOf(part)] || 0;
+    if (part.ext && !DLV_FORCE) { const s = 1 - Math.max(0, part.hp) / part.maxHp, T = L.DMGLV.body; return Math.max(z, s >= T[2] ? 3 : s >= T[1] ? 2 : s >= T[0] ? 1 : 0); }   // T75: a shape's soft spot (an extra hull piece) shows its own damage first
+    return z; }
+  // the marks of one part, in its own drawing frame, from the robot's seed: scratches, which corners crumple, the seam, char spots
+  function dgeo(part, R) {
+    let G = DG.get(part); if (G) return G;
+    const base = part.v0 || part.verts, [x0, y0, x1, y1] = bbox(base), w = x1 - x0, h = y1 - y0, r = vrng(rseed(R) ^ hs(part.label || part.key || 'p'));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, along = w >= h ? 0 : Math.PI / 2, big = Math.max(w, h);
+    const scr = []; for (let k = 0; k < 12; k++) { const sx = x0 + w * (0.08 + 0.84 * r()), sy = y0 + h * (0.08 + 0.84 * r()), a = along + (r() - 0.5) * 0.9 + (r() < 0.3 ? Math.PI / 2 : 0), l = Math.min(0.17, big * (0.14 + 0.24 * r())); scr.push([sx - Math.cos(a) * l / 2, sy - Math.sin(a) * l / 2, sx + Math.cos(a) * l / 2, sy + Math.sin(a) * l / 2]); }
+    const vs = base.slice().sort((p, q) => hs(p[0].toFixed(3) + (R.name || '')) % 97 - hs(q[0].toFixed(3) + (R.name || '')) % 97 || p[1] - q[1]);
+    let c1 = vs[Math.floor(r() * vs.length)]; let c2 = c1, bd = -1;
+    if (R.ngSoft && (part.kind === 'chassis' || part === R.lid)) { let b2 = 1e9; for (const p of base) { const d = Math.hypot(p[0] - R.ngSoft[0], p[1] - R.ngSoft[1]); if (d < b2) { b2 = d; c1 = p; } } }   // T75: the corner by the shape's soft spot crumples first for (const p of base) { const d = Math.hypot(p[0] - c1[0], p[1] - c1[1]); if (d > bd) { bd = d; c2 = p; } }
+    const dash = []; for (let k = 0; k < 6; k++) dash.push(k % 2 ? 0.02 + 0.06 * r() : 0.03 + 0.09 * r());
+    const e = Math.floor(r() * base.length), A = base[e], B = base[(e + 1) % base.length], t = 0.3 + 0.4 * r(), s0 = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t], sl = 0.35 + 0.2 * r();
+    const s1 = [s0[0] + (cx - s0[0]) * sl * 0.5 + (r() - 0.5) * 0.02, s0[1] + (cy - s0[1]) * sl * 0.5 + (r() - 0.5) * 0.02], s2 = [s0[0] + (cx - s0[0]) * sl, s0[1] + (cy - s0[1]) * sl];
+    const pts = n => { const o = []; for (let k = 0; k < n; k++) o.push([x0 + w * (0.15 + 0.7 * r()), y0 + h * (0.15 + 0.7 * r()), Math.max(0.04, big * (0.12 + 0.15 * r()))]); return o; };
+    G = { x0, y0, x1, y1, w, h, cx, cy, scr, cor: [c1, c2], rc: Math.max(0.025, Math.min(0.11, Math.min(w, h) * 0.34)), dash, seam: [s0, s1, s2], char: pts(3), emb: pts(4), gap: x0 + w * (0.3 + 0.4 * r()), bolts: [[c1[0] + (cx - c1[0]) * 0.18, c1[1] + (cy - c1[1]) * 0.18], [c2[0] + (cx - c2[0]) * 0.18, c2[1] + (cy - c2[1]) * 0.18]] };
+    DG.set(part, G); return G;
+  }
+  // dented and torn open: the outline itself crumples at one corner (two when torn open), pushed in towards the middle with a ragged edge
+  function dmgOl(part, R, lv) {
+    const G = dgeo(part, R), cs = lv >= 3 ? G.cor : G.cor.slice(0, 1), rc = Math.min(0.12, G.rc * (lv >= 3 ? 1.7 : 1.45));
+    return part.outline.map((p, i) => { let x = p[0], y = p[1];
+      for (const q of cs) { const d = Math.hypot(x - q[0], y - q[1]); if (d < rc) { const k = (rc - d) / rc, j = 0.7 + 0.6 * ((i * 7919) % 13) / 13, dx = G.cx - x, dy = G.cy - y, n = Math.hypot(dx, dy) || 1; x += dx / n * rc * 0.8 * k * j; y += dy / n * rc * 0.8 * k * j; } }
+      return [x, y]; });
+  }
+  function line2(pts, w, col) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }
+  function gear(x, y, ro, n, col) { ctx.fillStyle = col || '#9A9C94'; ctx.beginPath(); for (let k = 0; k < n * 2; k++) { const a = k / (n * 2) * 6.283, rr2 = k % 2 ? ro * 0.78 : ro; ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.2; ctx.stroke(); ctx.fillStyle = '#2B2620'; ctx.beginPath(); ctx.arc(x, y, ro * 0.3, 0, 6.29); ctx.fill(); }
+  // inside the part's clip: the marks of its level
+  function dmgMarks(part, R, lv, ol) {
+    const G = dgeo(part, R), wheel = part.kind === 'wheel', ns = [0, 4, 5, 6][lv];
+    if (lv >= 2) { ctx.fillStyle = `rgba(28,18,10,${lv >= 3 ? 0.22 : 0.15})`; ctx.fillRect(-3, -3, 6, 6); }   // grime: a dented zone is darker
+    const area = G.w * G.h, nk = Math.max(1, Math.round(ns * Math.min(1, area / 0.1)));
+    if (!wheel) { const nc = Math.max(2, Math.round([0, 6, 9, 12][lv] * Math.min(1, 0.4 + area / 0.15))), rc = Math.max(PX * 4.5, Math.min(0.032, Math.min(G.w, G.h) * 0.3));   // paint chipped off the edges: bare metal
+      for (let k = 0; k < nc; k++) { const p = ol[Math.floor(((k * 0.618 + (G.dash[k % 6] * 9)) % 1) * ol.length)], rg = vrng(hs(k + ':' + p[0].toFixed(3)) ^ rseed(R)), rr3 = rc * (0.6 + 0.7 * rg());
+        ctx.beginPath(); for (let j = 0; j < 7; j++) { const a = j / 7 * 6.283, q = rr3 * (0.55 + 0.6 * rg()); j ? ctx.lineTo(p[0] + Math.cos(a) * q, p[1] + Math.sin(a) * q) : ctx.moveTo(p[0] + q, p[1]); } ctx.closePath();
+        ctx.fillStyle = '#D9D9D1'; ctx.fill(); ctx.strokeStyle = 'rgba(30,22,14,0.55)'; ctx.lineWidth = PX * 1.1; ctx.stroke(); } }
+    for (let k = 0; k < nk; k++) { const [a, b, c, d] = G.scr[k]; if (wheel) { line2([[a, b], [c, d]], PX * 2, 'rgba(150,145,135,0.7)'); continue; }
+      line2([[a, b], [c, d]], PX * 2.6, 'rgba(22,15,9,0.7)'); line2([[a + PX, b + PX], [c + PX, d + PX]], PX * 1.4, 'rgba(236,234,226,0.8)'); }
+    if (lv < 2) return;
+    const cs = lv >= 3 ? G.cor : G.cor.slice(0, 1), rc = Math.min(0.12, G.rc * (lv >= 3 ? 1.7 : 1.45));
+    for (const q of cs) { const near = []; ol.forEach(p => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) < rc * 1.2) near.push(p); }); if (near.length < 2) continue;   // the fold along the crumpled corner
+      const sh = (p, o) => { const dx = G.cx - p[0], dy = G.cy - p[1], n = Math.hypot(dx, dy) || 1; return [p[0] + dx / n * o, p[1] + dy / n * o]; };
+      line2(near.map(p => sh(p, Math.max(0.014, PX * 3))), Math.max(PX * 3, 0.012), 'rgba(14,9,5,0.8)'); line2(near.map(p => sh(p, Math.max(0.028, PX * 6))), Math.max(PX * 2, 0.008), 'rgba(250,246,236,0.7)'); }
+    if (wheel) { const gx = G.gap; ctx.fillStyle = 'rgba(14,10,7,0.75)'; for (const o of [-0.05, 0.05]) ctx.fillRect(gx + o - 0.012, G.y0 - 0.01, 0.024, G.h * 0.45 + 0.01); }   // chunks out of the tread
+    else { for (const [x, y, r] of G.char.slice(0, lv >= 3 ? 3 : 2)) { const rr3 = Math.min(r * 0.55, Math.min(G.w, G.h) * 0.3); if (rr3 < 0.018) continue;   // big dents: a dark hollow with a lit far rim
+        const g = ctx.createRadialGradient(x - rr3 * 0.25, y - rr3 * 0.25, 0, x, y, rr3); g.addColorStop(0, 'rgba(12,8,5,0.55)'); g.addColorStop(0.75, 'rgba(12,8,5,0.25)'); g.addColorStop(1, 'rgba(12,8,5,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr3, 0, 6.29); ctx.fill();
+        ctx.strokeStyle = 'rgba(250,246,236,0.75)'; ctx.lineWidth = Math.max(PX * 2, 0.008); ctx.beginPath(); ctx.arc(x, y, rr3 * 0.85, 0.2, 1.9); ctx.stroke(); }
+      line2(G.seam, Math.max(PX * 4.5, 0.018), 'rgba(12,8,5,0.95)'); line2(G.seam.map(p => [p[0] + Math.max(PX * 2, 0.008), p[1] + Math.max(PX * 2, 0.008)]), Math.max(PX * 1.6, 0.006), 'rgba(248,244,232,0.85)');   // an open seam, its edge lifted
+      for (const [bx, by] of G.bolts) { ctx.fillStyle = '#120D08'; ctx.beginPath(); ctx.arc(bx, by, Math.max(PX * 2.6, 0.013), 0, 6.29); ctx.fill(); } }   // bolts popped out
+    if (lv < 3) return;
+    if (wheel) { const gx = G.gap; ctx.fillStyle = '#120D08'; ctx.fillRect(gx - 0.035, G.y0 - 0.02, 0.07, G.h + 0.04); gear(gx, G.cy, Math.min(0.035, G.h * 0.42), 7, '#8C8F86'); return; }   // the track broken (tyre torn through): the sprocket shows
+    if (part === R.lid) return;   // (its torn panel: dmgLid)
+    const [s0, , s2] = G.seam, dx = s2[0] - s0[0], dy = s2[1] - s0[1], n = Math.hypot(dx, dy) || 1, nx = -dy / n, ny = dx / n, wd = Math.max(0.02, Math.min(0.045, Math.min(G.w, G.h) * 0.3)), rg = vrng(hs(part.label) ^ 77);   // a torn gash from the edge in
+    const ga = [], gb = []; for (let k = 0; k <= 6; k++) { const t = k / 6, ww = wd * (1 - t * 0.8) * (0.7 + 0.6 * rg()); const px = s0[0] + dx * t * 1.15, py = s0[1] + dy * t * 1.15; ga.push([px + nx * ww / 2, py + ny * ww / 2]); gb.push([px - nx * ww / 2, py - ny * ww / 2]); }
+    const gash = ga.concat(gb.reverse()); const sg = ctx.createRadialGradient(s0[0], s0[1], 0, s0[0], s0[1], n * 1.4); sg.addColorStop(0, 'rgba(10,6,3,0.55)'); sg.addColorStop(1, 'rgba(10,6,3,0)'); ctx.fillStyle = sg; ctx.fillRect(s0[0] - n * 1.4, s0[1] - n * 1.4, n * 2.8, n * 2.8);
+    path(gash); ctx.fillStyle = '#100B07'; ctx.fill(); line2(ga, Math.max(PX * 2, 0.008), 'rgba(250,246,236,0.9)');
+  }
+  // where a zone shows on the hull (robot frame, on the top plate): the body's torn panel (seeded), the weapon motor, a drive motor
+  function dmgSpots(R) {
+    let P = DSP.get(R); if (P) return P;
+    const base = (R.lid && R.lid.home) || R.chassis.home, [x0, y0, x1, y1] = bbox(base), w = x1 - x0, h = y1 - y0, r = vrng(rseed(R) ^ 4242), rr2 = Math.max(0.07, Math.min(w, h) * 0.3);
+    const cl = (p, rad) => [Math.max(x0 + rad * 0.8, Math.min(x1 - rad * 0.8, p[0])), Math.max(y0 + rad * 0.8, Math.min(y1 - rad * 0.8, p[1]))];
+    const wi = R.internals.find(q => q.key === 'wmotor') || R.internals.find(q => L.dmgZoneOf(q) === 'weapon'), ws = 0.065;
+    const weapon = cl(wi ? wi.lp : [R.hl * 0.5, 0], ws).concat(ws);
+    const mots = R.internals.filter(q => q.key === 'motor'), mi = mots.length ? mots[Math.floor(r() * mots.length)] : null, drive = cl(mi ? mi.lp : [-R.hl * 0.4, R.hw * 0.5], 0.06).concat(0.06);
+    let body = cl(R.ngSoft ? R.ngSoft : [x0 + w * (0.3 + 0.4 * r()), y0 + h * (0.3 + 0.4 * r())], rr2);   // (T75: by the shape's soft spot)
+    if (Math.hypot(body[0] - weapon[0], body[1] - weapon[1]) < rr2 + ws) body = cl([body[0], weapon[1] > (y0 + y1) / 2 ? y0 + rr2 : y1 - rr2], rr2);
+    if (Math.hypot(body[0] - weapon[0], body[1] - weapon[1]) < rr2 + ws) body = cl([weapon[0] > (x0 + x1) / 2 ? x0 + rr2 : x1 - rr2, body[1]], rr2);
+    body.push(rr2);
+    P = { body, weapon, drive, fire: [[x0 + w * (0.2 + 0.25 * r()), y0 + h * (0.2 + 0.6 * r())], [x0 + w * (0.55 + 0.25 * r()), y0 + h * (0.2 + 0.6 * r())]] };
+    DSP.set(R, P); return P;
+  }
+  // a hole torn in the top plate: bent-back petals of bright metal, a dark cavity, the robot's own insides under it (its parts in their
+  // colours, a gear, wires), a ragged bright lip
+  function dmgHole(R, cx, cy, r, kind, sd) {
+    const rg = vrng(sd), pts = []; for (let k = 0; k < 11; k++) { const a = k / 11 * 6.283 + rg() * 0.2, rad = r * (0.62 + 0.5 * rg()); pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]); }
+    ctx.lineWidth = PX * 1.2; ctx.strokeStyle = INK;
+    for (let k = 0; k < pts.length; k += 2) { const p = pts[k], q = pts[(k + 1) % pts.length], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = mx - cx, dy = my - cy, n = Math.hypot(dx, dy) || 1;
+      ctx.fillStyle = k % 4 ? '#B9BBB4' : '#DCDDD6'; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(mx + dx / n * r * 0.42, my + dy / n * r * 0.42); ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    path(pts); ctx.fillStyle = '#16100A'; ctx.fill();
+    ctx.save(); path(pts); ctx.clip();
+    for (const q of R.internals) { if (q.key === 'module' || q.key === 'thruster') continue; const d = Math.hypot(q.lp[0] - cx, q.lp[1] - cy); if (d > r * 1.5) continue;
+      ctx.fillStyle = q.hp > 0 ? (INT_COL[q.key] || '#999') : '#3a3530'; ctx.fillRect(q.lp[0] - 0.05, q.lp[1] - 0.035, 0.1, 0.07); ctx.strokeStyle = INK; ctx.lineWidth = PX; ctx.strokeRect(q.lp[0] - 0.05, q.lp[1] - 0.035, 0.1, 0.07); }
+    if (kind !== 'body') { ctx.fillStyle = '#B87333'; ctx.beginPath(); ctx.arc(cx - r * 0.15, cy, r * 0.48, 0, 6.29); ctx.fill(); ctx.strokeStyle = '#6E3F15'; ctx.lineWidth = Math.max(PX * 1.4, 0.005); for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(cx - r * 0.15 + k * r * 0.12, cy - r * 0.42); ctx.lineTo(cx - r * 0.15 + k * r * 0.12, cy + r * 0.42); ctx.stroke(); } }   // a copper motor, its windings
+    gear(cx + r * 0.38, cy + (kind === 'body' ? -r * 0.25 : r * 0.3), r * (kind === 'body' ? 0.34 : 0.3), 9, '#A3A59D');
+    for (const [col, o] of [['#C0392B', -0.3], ['#2E6DB4', 0.05], ['#E8C547', 0.35]]) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(PX * 2.2, 0.01); ctx.beginPath(); ctx.moveTo(cx - r, cy + r * o); ctx.bezierCurveTo(cx - r * 0.3, cy + r * (o + 0.6), cx + r * 0.2, cy + r * (o - 0.6), cx + r, cy + r * o * 0.5); ctx.stroke(); }
+    ctx.restore();
+    path(pts); ctx.strokeStyle = '#EEEAE0'; ctx.lineWidth = Math.max(PX * 2.4, 0.01); ctx.stroke(); ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.1; ctx.stroke();
+  }
+  // the top plate shows every zone: the body's torn panel (body 3), the weapon motor (weapon 3) or a drive motor (drive 3) laid bare; at 2, a
+  // split seam with popped bolts over that motor
+  function dmgLid(R) {
+    const v = dlvOf(R), P = dmgSpots(R), sd = rseed(R);
+    for (const z of ['drive', 'weapon']) { const [x, y, r] = P[z]; if (v[z] === 2) { line2([[x - r * 1.2, y - r * 0.3], [x - r * 0.2, y + r * 0.2], [x + r * 1.1, y - r * 0.1]], Math.max(PX * 3.4, 0.014), 'rgba(12,8,5,0.92)'); line2([[x - r * 1.2, y - r * 0.3 + 0.01], [x - r * 0.2, y + r * 0.2 + 0.01], [x + r * 1.1, y - r * 0.1 + 0.01]], Math.max(PX * 1.6, 0.006), 'rgba(248,244,232,0.85)');
+      for (const o of [-1, 1]) { ctx.fillStyle = '#120D08'; ctx.beginPath(); ctx.arc(x + o * r * 0.9, y + r * 0.55, Math.max(PX * 2.6, 0.012), 0, 6.29); ctx.fill(); } } }
+    if (v.body >= 3) dmgHole(R, P.body[0], P.body[1], P.body[2], 'body', sd ^ 11);
+    if (v.weapon >= 3) dmgHole(R, P.weapon[0], P.weapon[1], P.weapon[2] * 1.15, 'weapon', sd ^ 23);
+    if (v.drive >= 3) dmgHole(R, P.drive[0], P.drive[1], P.drive[2] * 1.1, 'drive', sd ^ 37);
+  }
+  function dmgSoot(part, R) {   // a wreck: soot over everything, char spots, glowing embers
+    const G = dgeo(part, R); ctx.fillStyle = 'rgba(16,11,7,0.48)'; ctx.fillRect(-3, -3, 6, 6);
+    for (const [x, y, r] of G.char) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(6,4,2,0.85)'); g.addColorStop(1, 'rgba(6,4,2,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    const t = PORTRAIT ? 0 : performance.now() / 1000; for (const [x, y] of G.emb) { const a = 0.55 + 0.45 * Math.sin(t * 5 + x * 40); ctx.fillStyle = `rgba(255,${(110 + 70 * a) | 0},30,${0.55 + 0.4 * a})`; ctx.beginPath(); ctx.arc(x, y, Math.max(PX * 2.2, 0.01), 0, 6.29); ctx.fill(); }
+  }
+  function dmgFlap(part, R) {   // torn open drive: a loose end of track / tyre hangs out from the wheel (outside its clip)
+    const G = dgeo(part, R), sd = G.cy >= 0 ? 1 : -1, y = sd > 0 ? G.y1 : G.y0, x = G.gap + 0.04, L2 = Math.min(0.16, Math.max(0.1, G.w * 0.3)), pts = [[x, y - sd * 0.01], [x + L2 * 0.35, y + sd * L2 * 0.25], [x + L2 * 0.75, y + sd * L2 * 0.3], [x + L2, y + sd * L2 * 0.12]];
+    line2(pts, Math.max(Math.min(0.05, G.h * 0.45), PX * 5), INK); line2(pts, Math.max(Math.min(0.036, G.h * 0.32), PX * 3.5), '#2E2A26');
+    ctx.strokeStyle = '#6A635B'; ctx.lineWidth = PX * 1.5; for (let k = 1; k < 4; k++) { const p = pts[k]; ctx.beginPath(); ctx.moveTo(p[0] - 0.01, p[1] - 0.012); ctx.lineTo(p[0] + 0.01, p[1] + 0.012); ctx.stroke(); }
+  }
+  // still pictures (portraits) have no particles: smoke over a torn-open zone, and a wreck's flames, are drawn as shapes (world frame)
+  function dmgStillFx(R) {
+    if (!PORTRAIT || !dlvOn()) return; const v = dlvOf(R), P = dmgSpots(R), b = R.body;
+    const puff = (lp, s, dark) => { const p = b.getWorldPoint(planck.Vec2(lp[0], lp[1])); for (let k = 0; k < 4; k++) { ctx.fillStyle = dark ? `rgba(40,34,30,${0.5 - k * 0.09})` : `rgba(150,145,138,${0.55 - k * 0.1})`; ctx.beginPath(); ctx.arc(p.x + k * s * 0.9, p.y - k * s * 0.7, s * (0.6 + k * 0.35), 0, 6.29); ctx.fill(); } };
+    for (const z of ['body', 'weapon', 'drive']) if (v[z] >= 3 && !v.wreck) puff(P[z], 0.05, false);
+    if (v.wreck) for (const f of P.fire) { const p = b.getWorldPoint(planck.Vec2(f[0], f[1])); puff(f, 0.06, true);
+      for (const [col, s] of [['#E0402B', 1], ['#FF9A2A', 0.7], ['#FFE07A', 0.4]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(p.x, p.y - 0.13 * s); ctx.quadraticCurveTo(p.x + 0.07 * s, p.y, p.x, p.y + 0.06 * s); ctx.quadraticCurveTo(p.x - 0.07 * s, p.y, p.x, p.y - 0.13 * s); ctx.fill(); } }
+  }
+  function dmgEmit(R, dt, wp) {   // fight view: smoke from torn-open zones, a spark now and then from dented ones, a burst when a zone gets worse, a burning wreck
+    const v = dlvOf(R); if (!v) return; const P = dmgSpots(R), pv = DPREV.get(R);
+    for (const z of ['body', 'weapon', 'drive']) { const l = v[z]; if (l < 2) continue; const p = wp(P[z]);
+      if (l >= 3 && Math.random() < dt * 5) smoke(p.x + (Math.random() - 0.5) * 0.06, p.y + (Math.random() - 0.5) * 0.06, true, 0.06);
+      if (Math.random() < dt * (l >= 3 ? 1.2 : 0.45)) sparks(p.x, p.y, 4); }
+    if (pv) for (const z of ['body', 'weapon', 'drive']) if (v[z] > pv[z]) { const p = wp(P[z]); shards(p.x, p.y, 3 + v[z] * 3); sparks(p.x, p.y, 8 + v[z] * 6); if (v[z] >= 3) for (let k = 0; k < 4; k++) smoke(p.x, p.y, true, 0.09); }
+    DPREV.set(R, { body: v.body, weapon: v.weapon, drive: v.drive });
+    if (v.wreck) for (const f of P.fire) { const p = wp(f); if (Math.random() < dt * 22) fire(p.x + (Math.random() - 0.5) * 0.08, p.y + (Math.random() - 0.5) * 0.08); if (Math.random() < dt * 5) smoke(p.x, p.y, true, 0.1); }
+  }
   // Lineup Arena: the robot's level pressed into its lid as small stars (level 0 starters have none)
   function starPath(cx, cy, r) { ctx.beginPath(); for (let k = 0; k < 10; k++) { const an = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r; ctx.lineTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr); } ctx.closePath(); }
   function stamp(R, i, x0, y0, x1, y1) {
@@ -443,7 +601,7 @@
     ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x + (jo ? jo[0] : 0), p.y + (jo ? jo[1] : 0)); squash(); ctx.rotate(a); ctx.scale(sc, sc);
     // struts holding the side plates
     ctx.fillStyle = '#4A4540';
-    for (const q of mine) if (q.kind === 'armour' && /Left|Right/.test(q.label)) { const sd = q.label.startsWith('Left') ? -1 : 1, [, y0, , y1] = bbox(q.home), yin = sd < 0 ? y1 : y0; for (const xx of [-R.hl * 0.78, R.hl * 0.78]) { const ya = sd * R.hw, yb = yin; ctx.fillRect(xx - 0.025, Math.min(ya, yb), 0.05, Math.abs(yb - ya)); } }
+    for (const q of mine) if (q.kind === 'armour' && /Left|Right/.test(q.label)) { const sd = q.label.startsWith('Left') ? -1 : 1, [px0, y0, px1, y1] = bbox(q.home), yin = sd < 0 ? y1 : y0; for (let xx of [-R.hl * 0.78, R.hl * 0.78]) { xx = Math.max(px0 + 0.06, Math.min(px1 - 0.06, xx)); const ya = yin - sd * 0.15, yb = yin; ctx.fillRect(xx - 0.025, Math.min(ya, yb), 0.05, Math.abs(yb - ya)); } }   // (T75: struts stay on their plate, which can be shorter on an L or T hull)
     if (R.spec.drive === 'legs') drawLegs(R);
     const order = ['wheel', 'armour', 'weapon', 'chassis'];
     for (const kind of order) for (const q of mine) if (q.kind === kind) drawPart(q, fillFor(q, R, i), R, decorate(q, R, i));
@@ -469,6 +627,7 @@
       }
       if (R.chassis.cracks && R.chassis.cracks.length) drawCracks(R.chassis.cracks, true); // cracks in the shell show through the top plate
       if (R.chassis.grooves && R.chassis.grooves.length) drawGrooves(R.chassis.grooves, R.chassis.attached); // T41: so do saw cuts in the shell
+      if (R.fo) drawFoRobot(R, i);   // T68 (switch off: R.fo is never set)
       drawTop(R, i); drawLamps(R);
       if (R.module && R.mod !== 'tow') { const [ic, col] = MOD_ICON[R.mod] || ['?', '#999'], [mx, my] = R.module.lp, on = R.module.hp > 0 && !(R.modOff > 0); ctx.fillStyle = on ? col : '#3a3530'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.arc(mx, my, 0.065, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.save(); ctx.translate(mx, my); ctx.rotate(-a); ctx.fillStyle = on ? '#fff' : '#777'; ctx.font = `700 ${0.08}px IBM Plex Mono, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ic, 0, 0.004); ctx.restore(); }
     }
@@ -478,8 +637,9 @@
     if (R.blade && R.blade.attached && !R.inPit) drawBlade(R.blade, R);
     if (R.buzz && R.buzz.attached && !R.inPit) { const bp = R.buzz.body.getPosition(), cp = R.body.getWorldPoint(planck.Vec2(R.hl - 0.02, 0)); ctx.strokeStyle = INK; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(bp.x, bp.y); ctx.stroke(); drawBuzz(R.buzz, R); }
     if (R.tether && !R.inPit) { const T = R.tether, a1 = R.body.getPosition(), a2 = T.body.getWorldPoint(planck.Vec2(T.lp[0], T.lp[1])); ctx.strokeStyle = '#3B2F22'; ctx.lineWidth = 0.035; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke(); ctx.strokeStyle = '#C9A26A'; ctx.lineWidth = 0.018; ctx.setLineDash([0.04, 0.03]); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt'; ctx.save(); ctx.translate(a2.x, a2.y); ctx.rotate(Math.atan2(a2.y - a1.y, a2.x - a1.x)); ctx.fillStyle = '#C9CBC4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.5; ctx.beginPath(); ctx.moveTo(0.06, 0); ctx.lineTo(-0.04, -0.04); ctx.lineTo(-0.02, 0); ctx.lineTo(-0.04, 0.04); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
-    if (R.flailArm && !R.inPit) { drawFlail(R); if (R.ball && R.ball.attached) drawBall(R.ball); }
+    if (R.flailArm && !R.inPit) { if (R.ball && R.ball.key === 'whip') { drawFlail(R); if (R.ball.attached) drawWhip(R); } else { drawFlail(R); if (R.ball && R.ball.attached) { if (R.ball.key === 'chainend') drawChainEnd(R.ball); else drawBall(R.ball); } } }   // (T71b: Mauler's whip)   // (T71a: Wrecker's broken chain end)
     if (!R.inPit) { drawMech(R, i); drawL4(R, i); }
+    if (!R.inPit) dmgStillFx(R);   // T74: smoke and flames in still pictures
     // power-up and rage effects
     if (!R.inPit) {
       const t = performance.now() / 1000;
@@ -539,7 +699,7 @@
     ctx.strokeStyle = INK; ctx.lineWidth = 0.06; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
     ctx.strokeStyle = '#8C8F86'; ctx.lineWidth = 0.035; ctx.stroke(); ctx.lineCap = 'butt';
     ctx.fillStyle = '#5B5E57'; ctx.beginPath(); ctx.arc(p.x, p.y, 0.06, 0, 6.29); ctx.fill(); ctx.lineWidth = PX * 2; ctx.strokeStyle = INK; ctx.stroke();
-    if (R.ball && R.ball.attached) {
+    if (R.ball && R.ball.attached && R.ball.key !== 'whip') {   // (T71b: Mauler's whip draws its own chain)
       const bp = R.ball.body.getPosition(), dx = bp.x - tip.x, dy = bp.y - tip.y;
       ctx.fillStyle = '#6E6A62'; ctx.strokeStyle = INK; ctx.lineWidth = PX;
       for (let k = 1; k < 7; k++) { const t = k / 7; ctx.beginPath(); ctx.ellipse(tip.x + dx * t, tip.y + dy * t, 0.03, 0.018, Math.atan2(dy, dx) + (k % 2 ? 0 : 1.57), 0, 6.29); ctx.fill(); ctx.stroke(); }
@@ -551,6 +711,7 @@
     ctx.fillStyle = '#D9DBD4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4;
     for (let k = 0; k < 8; k++) { const t = k / 8 * 6.28; ctx.beginPath(); ctx.moveTo(Math.cos(t - 0.25) * r1, Math.sin(t - 0.25) * r1); ctx.lineTo(Math.cos(t) * r2, Math.sin(t) * r2); ctx.lineTo(Math.cos(t + 0.25) * r1, Math.sin(t + 0.25) * r1); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     drawPart(part, '#5B5E57', part.robot, decorate(part, part.robot, 0));
+    if (part.attached && part.robot && part.robot.foShellCrack) { ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2.6; ctx.beginPath(); ctx.moveTo(-r1 * 1.1, -0.01); ctx.lineTo(-r1 * 0.4, 0.02); ctx.lineTo(0, -0.015); ctx.lineTo(r1 * 0.45, 0.02); ctx.lineTo(r1 * 1.1, 0); ctx.stroke(); ctx.strokeStyle = 'rgba(255,248,235,0.6)'; ctx.lineWidth = PX * 1.2; ctx.stroke(); }   // T71b: Mauler's spiked shell cracking
     ctx.restore();
   }
   function drawTop(R, i) {
@@ -574,13 +735,16 @@
       ctx.restore();
     }
     if (w === 'hammer' && R.arm.hp > 0) {
-      let s = 0; if (R.swing > 0) s = 1 - R.swing / 0.2; else if (R.recover > 0) s = R.recover / 0.6;
-      const hx = -0.12 + (hl + 0.44) * s, k = 1 + 0.55 * Math.sin(Math.PI * s), ab = R.armBend || 0, kx = -0.25 + (hx + 0.25) * 0.45, ex = kx + (hx - kx) * Math.cos(ab), ey = (hx - kx) * Math.sin(ab); // bent handle: kinked partway along
+      const J = R.foJab ? L.FLYOFF.Thumper : null; // T71a: the head is gone: a short jagged handle that stabs
+      let s = 0; if (R.swing > 0) s = 1 - R.swing / (J ? J.swingT : 0.2); else if (R.recover > 0) s = R.recover / (J ? J.recT : 0.6);
+      const hx = -0.12 + (hl + (J ? 0.3 : 0.44)) * s, k = 1 + 0.55 * Math.sin(Math.PI * s), ab = R.armBend || 0, kx = -0.25 + (hx + 0.25) * 0.45, ex = kx + (hx - kx) * Math.cos(ab), ey = (hx - kx) * Math.sin(ab); // bent handle: kinked partway along
       ctx.strokeStyle = INK; ctx.lineWidth = 0.07 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(-0.25, 0); ctx.lineTo(kx, 0); ctx.lineTo(ex, ey); ctx.stroke();
       ctx.strokeStyle = '#8C8F86'; ctx.lineWidth = 0.045 * k; ctx.stroke(); ctx.lineCap = 'butt';
       if (Math.abs(ab) > 0.03) { ctx.strokeStyle = 'rgba(14,9,5,0.8)'; ctx.lineWidth = PX * 2.4; ctx.beginPath(); ctx.moveTo(kx, -0.035 * k); ctx.lineTo(kx, 0.035 * k); ctx.stroke(); }
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(ab); ctx.scale(k, k);
-      ctx.fillStyle = '#B9BBB4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2 / k; path([[-0.05, -0.16], [0.06, -0.12], [0.06, 0.12], [-0.05, 0.16], [-0.02, 0]]); ctx.fill(); ctx.stroke();
+      if (J) { ctx.scale(1.7, 1.7); ctx.fillStyle = '#8C8F86'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2 / k; path([[-0.03, -0.035], [0.03, -0.03], [0.06, -0.01], [0.035, 0.0], [0.07, 0.02], [0.03, 0.035], [-0.03, 0.035]]); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#17120D'; ctx.beginPath(); ctx.ellipse(0.02, 0, 0.012, 0.022, 0, 0, 6.29); ctx.fill(); stumpSparks(0.06, 0); }   // the torn end of the tube
+      else { if (R.foLoose) { ctx.translate(0.015, 0.03); ctx.rotate(0.22 + Math.sin(performance.now() / 40) * 0.05); }   // (T71a: the head wobbles loose before it flies off)
+      ctx.fillStyle = '#B9BBB4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2 / k; path([[-0.05, -0.16], [0.06, -0.12], [0.06, 0.12], [-0.05, 0.16], [-0.02, 0]]); ctx.fill(); ctx.stroke(); }
       ctx.restore(); bolt(-0.25, 0);
     }
     if (w === 'crusher' && R.tool && R.tool.attached) {
@@ -622,7 +786,15 @@
   function drawLegs(R) {
     const t = performance.now() / 1000;
     for (const s of R.slots) {
-      const w = s.wheel; if (!w || !w.attached) { ctx.fillStyle = '#17120D'; ctx.beginPath(); ctx.arc(s.lp[0], s.side * (R.hw - 0.02), 0.025, 0, 6.29); ctx.fill(); continue; }
+      const w = s.wheel; if (!w || !w.attached) { ctx.fillStyle = '#17120D'; ctx.beginPath(); ctx.arc(s.lp[0], s.side * (R.hw - 0.02), 0.025, 0, 6.29); ctx.fill();
+        if (R.fo) { const hx = s.lp[0] * 0.8, hy = s.side * (R.hw - 0.04), ex = hx + 0.03, ey = s.side * (R.hw + 0.12), t = performance.now() / 1000; // T69: a sparking leg stump (T71a: bolder: a thick torn stump, wires, a scorch mark, big sparks)
+          ctx.fillStyle = 'rgba(20,14,8,0.45)'; ctx.beginPath(); ctx.ellipse(hx, s.side * (R.hw - 0.09), 0.1, 0.06, 0, 0, 6.29); ctx.fill(); // scorch on the hull
+          ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = 0.075; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.strokeStyle = '#6F7169'; ctx.lineWidth = 0.045; ctx.stroke(); ctx.lineCap = 'butt';
+          ctx.fillStyle = '#17120D'; path([[ex - 0.045, ey - s.side * 0.01], [ex - 0.02, ey + s.side * 0.035], [ex + 0.0, ey + s.side * 0.012], [ex + 0.025, ey + s.side * 0.04], [ex + 0.045, ey - s.side * 0.01]]); ctx.fill(); // torn end
+          for (const [c, dx] of [['#D8402F', -0.015], ['#2E6DB4', 0.015]]) { ctx.strokeStyle = c; ctx.lineWidth = PX * 2.4; ctx.beginPath(); ctx.moveTo(ex + dx, ey); ctx.quadraticCurveTo(ex + dx * 3, ey + s.side * 0.06, ex + dx * 4 + Math.sin(t * 9 + dx * 99) * 0.01, ey + s.side * 0.08); ctx.stroke(); } // hanging wires
+          stumpSparks(ex, ey + s.side * 0.05); ctx.strokeStyle = '#FFE14D'; ctx.lineWidth = PX * 2.2; ctx.beginPath(); for (let k = 0; k < 5; k++) { const a = (s.side > 0 ? 0.3 : 3.44) + k * 0.6 + Math.sin(t * 13 + k) * 0.2, r = 0.09 + 0.03 * Math.sin(t * 17 + k * 2); ctx.moveTo(ex + Math.cos(a) * 0.04, ey + s.side * 0.05 + Math.sin(a) * 0.04); ctx.lineTo(ex + Math.cos(a) * r, ey + s.side * 0.05 + Math.sin(a) * r); } ctx.stroke();
+        }
+        continue; }
       const ph = s.spin * 0.7 + (s.tri ? Math.PI : 0), lift = Math.max(0, Math.sin(ph)), sw = Math.cos(ph) * 0.06;
       const hx = s.lp[0] * 0.8, hy = s.side * (R.hw - 0.04), fx = s.lp[0] + sw, fy = s.side * (R.hw + 0.13 + lift * 0.03), kx = (hx + fx) / 2 + sw * 0.3, ky = s.side * (R.hw + 0.2 + lift * 0.05);
       ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
@@ -711,12 +883,12 @@
       for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-R.hl * 0.6, sd * (R.hw + 0.02)); ctx.lineTo(-R.hl * 0.2, sd * (R.hw + 0.02)); ctx.lineTo(-R.hl * 0.45, sd * (R.hw + 0.2)); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       ctx.strokeStyle = 'rgba(120,100,80,0.45)'; ctx.lineWidth = PX * 3; ctx.setLineDash([PX * 3, PX * 5]); ctx.beginPath(); ctx.arc(0, 0, Math.hypot(R.hl, R.hw) + 0.12, 0, 6.29); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
     }
-    let flying = st.mode === 'shot' && st.shot, end = flying ? st.shot.at : (st.mode === 'charge' || st.mode === 'fling') && st.A ? st.A : null;
+    let flying = st.mode === 'shot' && st.shot, end = flying ? st.shot.at : (st.mode === 'charge' || st.mode === 'fling' || st.mode === 'zip') && st.A ? st.A : null; // (T71c: zip)
     if (!end && rk < 1) { const e = rk * rk; end = [st.ret.from[0] + (wp.x - st.ret.from[0]) * e, st.ret.from[1] + (wp.y - st.ret.from[1]) * e]; flying = true; // after it lets go the grapnel flies home on a slack cable
       ctx.strokeStyle = 'rgba(43,33,24,0.8)'; ctx.lineWidth = 0.025; ctx.beginPath(); ctx.moveTo(wp.x, wp.y); const mx = (wp.x + end[0]) / 2 + 0.25 * (1 - rk), my = (wp.y + end[1]) / 2 + 0.25 * (1 - rk); ctx.quadraticCurveTo(mx, my, end[0], end[1]); ctx.stroke(); }
     if (!end) return;
     if (!flying || st.mode === 'shot') { // the cable: steel to the grapnel, and the bungee section near the robot, thinner and redder the more it is stretched
-      const ten = st.mode === 'charge' || st.mode === 'fling' ? Math.min(1, st.E / 3400) : 0, L1 = Math.hypot(end[0] - wp.x, end[1] - wp.y) || 1, ux = (end[0] - wp.x) / L1, uy = (end[1] - wp.y) / L1, bl = Math.min(L1, 0.9 + 0.9 * ten);
+      const ten = st.mode === 'charge' || st.mode === 'fling' ? Math.min(1, st.E / 3400) : 0, L1 = Math.hypot(end[0] - wp.x, end[1] - wp.y) || 1, ux = (end[0] - wp.x) / L1, uy = (end[1] - wp.y) / L1, bl = R.foZip ? 0 : Math.min(L1, 0.9 + 0.9 * ten); // (T71c: no bungee: steel cable all the way)
       ctx.strokeStyle = INK; ctx.lineWidth = 0.035; ctx.beginPath(); ctx.moveTo(wp.x + ux * bl, wp.y + uy * bl); ctx.lineTo(end[0], end[1]); ctx.stroke(); ctx.strokeStyle = '#D9DBD4'; ctx.lineWidth = 0.015; ctx.setLineDash([0.05, 0.03]); ctx.stroke(); ctx.setLineDash([]);
       ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 0.09 - 0.045 * ten; ctx.beginPath(); ctx.moveTo(wp.x, wp.y); ctx.lineTo(wp.x + ux * bl, wp.y + uy * bl); ctx.stroke();
       ctx.strokeStyle = ten > 0.8 && Math.sin(t * 30) > 0 ? '#FF5A3C' : `rgb(${200 + 55 * ten},${110 - 60 * ten},40)`; ctx.lineWidth = 0.06 - 0.035 * ten; ctx.stroke(); ctx.lineCap = 'butt';
@@ -735,6 +907,15 @@
   function drawL4(R, i) {
     const w = R.spec.weapon, b = R.body, t = performance.now() / 1000;
     if (w === 'mallet' && R.l4 && !R.inPit) drawMallet(R);
+    if (w === 'hydra' && R.fo && !R.flipped) { // T69: the two side heads on short necks at the front corners; cut off: a sparking stump
+      ctx.save(); const p = b.getPosition(); ctx.translate(p.x, p.y); ctx.rotate(b.getAngle()); const off = R.foHeadOff || [false, false], bob = Math.sin(t * 3) * 0.015;
+      for (let k = 0; k < 2; k++) { const sg = k ? 1 : -1, mx = R.hl * 0.62, my = sg * R.hw * 0.62;
+        if (!off[k]) { const hx = mx + 0.2 + bob, hy = my + sg * 0.12; ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = 0.075; ctx.beginPath(); ctx.moveTo(mx, my); ctx.quadraticCurveTo(mx + 0.06, my + sg * 0.12, hx - 0.06, hy); ctx.stroke(); ctx.strokeStyle = '#6F746F'; ctx.lineWidth = 0.05; ctx.setLineDash([0.03, 0.01]); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+          ctx.save(); ctx.translate(hx, hy); ctx.rotate(sg * 0.5); hydraHead(1); ctx.restore(); }
+        else { ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = 0.075; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + 0.06, my + sg * 0.05); ctx.stroke(); ctx.strokeStyle = '#6F746F'; ctx.lineWidth = 0.05; ctx.stroke(); ctx.lineCap = 'butt'; stumpSparks(mx + 0.07, my + sg * 0.06); }
+        ctx.fillStyle = '#4A4540'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.arc(mx, my, 0.045, 0, 6.29); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
+    }
     if (w === 'hydra' && R.arms) {
       const raised = R.l4.mode === 'reach';
       drawArm(R, R.arms, ['#8C8F86', '#9A9C94', '#5B5E57'], '#FFB020', raised);
@@ -743,14 +924,18 @@
     }
     if (w === 'corkscrew' && R.auger && R.auger.attached) {
       const a1 = b.getWorldPoint(planck.Vec2(R.hl - 0.05, 0)), a2 = R.auger.body.getPosition(); ctx.strokeStyle = '#4A4540'; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
-      onBody(R.auger, () => { drawPart(R.auger, '#B9BBB4', R, () => { const ph = (R.l4.spin || 0) * 0.02 % 0.06; ctx.strokeStyle = 'rgba(40,30,20,0.55)'; ctx.lineWidth = PX * 2.4; for (let x = -0.12 + ph; x < 0.36; x += 0.06) { ctx.beginPath(); ctx.moveTo(x, -0.1); ctx.lineTo(x + 0.05, 0.1); ctx.stroke(); } ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(-0.1, -0.02, 0.4, 0.015); }); });
+      if (R.foSmooth) onBody(R.auger, () => drawSmoothBar(R)); else // T71b: the screw thread is gone: a smooth hex bar
+      onBody(R.auger, () => { drawPart(R.auger, '#B9BBB4', R, () => { const ph = (R.l4.spin || 0) * 0.02 % 0.06; ctx.strokeStyle = 'rgba(40,30,20,0.55)'; ctx.lineWidth = PX * 2.4; for (let x = -0.12 + ph; x < 0.36; x += 0.06) { ctx.beginPath(); ctx.moveTo(x, -0.1); ctx.lineTo(x + 0.05, 0.1); ctx.stroke(); } ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(-0.1, -0.02, 0.4, 0.015); });
+        if (R.fo && R.foFray) { const t = performance.now() / 1000; ctx.lineCap = 'round'; for (const [w, c] of [[PX * 5, INK], [PX * 3, '#D9DBD4']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(-0.06, 0.09); ctx.quadraticCurveTo(-0.02, 0.2 + Math.sin(t * 20) * 0.02, -0.14, 0.24); ctx.quadraticCurveTo(-0.22, 0.22, -0.18, 0.15); ctx.stroke(); } ctx.lineCap = 'butt'; } }); // (T71b: a strand of thread peels loose before it strips)
       if (R.grab && R.l4.mode === 'anchor') { const p = R.auger.body.getWorldPoint(planck.Vec2(0.3, 0)); if (Math.random() < 0.7) spawn({ t: 'spark', x: p.x, y: p.y, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, life: 0.3, max: 0.3, col: '#C9A227' }); }
     }
-    if (w === 'trebuchet') {
+    if (w === 'trebuchet' && R.foBarrow) { const p = b.getPosition(); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(b.getAngle()); ctx.translate(-0.1 * R.hl, 0); drawArmStump(R, t); ctx.restore(); } // T71c: the arm has snapped: its stump and the gas ram
+    else if (w === 'trebuchet') {
       const k = R.armAnim > 0 ? 1 - R.armAnim / 0.55 : 0, sw = Math.sin(Math.PI * Math.min(1, k * 1.6)), ang = Math.PI * Math.min(1, k * 1.8), sc = 1 + 0.6 * sw, ch = R.fx.charge || 0;
       ctx.save(); const p = b.getPosition(); ctx.translate(p.x, p.y); ctx.rotate(b.getAngle()); ctx.translate(-0.1 * R.hl, 0);
       ctx.rotate(ang); ctx.scale(sc, sc); ctx.strokeStyle = INK; ctx.lineWidth = 0.07; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-0.12, 0); ctx.lineTo(R.hl + 0.12, 0); ctx.stroke(); ctx.strokeStyle = R.tarm.hp > 0 ? '#C9A227' : '#55524C'; ctx.lineWidth = 0.045; ctx.stroke(); ctx.lineCap = 'butt';
       ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.fillRect(-0.24, -0.11, 0.14, 0.22); ctx.strokeRect(-0.24, -0.11, 0.14, 0.22); // counterweight
+      if (R.foCrack === 1) { ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2.4 / sc; ctx.beginPath(); ctx.moveTo(0.06, -0.035); ctx.lineTo(0.09, 0.0); ctx.lineTo(0.07, 0.035); ctx.stroke(); } // (T71c: a crack at the pivot)
       if (ch > 0) { ctx.strokeStyle = Math.sin(t * 40) > 0 ? '#FFB020' : '#FF3B2B'; ctx.lineWidth = PX * 3; ctx.beginPath(); ctx.arc(0, 0, 0.12 + ch * 0.08, 0, 6.29); ctx.stroke(); }
       ctx.restore(); bolt(b.getWorldPoint(planck.Vec2(-0.1 * R.hl, 0)).x, b.getWorldPoint(planck.Vec2(-0.1 * R.hl, 0)).y);
     }
@@ -763,13 +948,28 @@
       if (f > 0) { for (let k = 0; k < 3; k++) { const r = 0.25 + ((t * 1.6 + k / 3) % 1) * 1.3; ctx.strokeStyle = `rgba(71,168,255,${0.45 * (1 - (r - 0.25) / 1.3) * f})`; ctx.lineWidth = PX * 2.5; ctx.beginPath(); ctx.arc(C.x, C.y, r, b.getAngle() - 0.85, b.getAngle() + 0.85); ctx.stroke(); } }
       if (R.grab) { const E = R.grab.robot.body.getPosition(); ctx.strokeStyle = 'rgba(200,235,255,0.9)'; ctx.lineWidth = PX * 2; ctx.beginPath(); for (let k = 0; k <= 8; k++) { const q = k / 8, x = C.x + (E.x - C.x) * q + (Math.random() - 0.5) * 0.08, y = C.y + (E.y - C.y) * q + (Math.random() - 0.5) * 0.08; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
       if (rp > 0) { ctx.strokeStyle = `rgba(255,70,50,${rp})`; ctx.lineWidth = PX * 6 * rp; ctx.beginPath(); ctx.arc(C.x, C.y, 0.3 + (1 - rp) * 1.6, 0, 6.29); ctx.stroke(); }
-      ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(b.getAngle()); ctx.strokeStyle = R.coil.hp > 0 ? (f > 0.5 ? '#9BD4FF' : '#B87333') : '#3a3530'; ctx.lineWidth = PX * 3; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse(-0.1 - k * 0.04, 0, 0.02, R.hw * 0.55, 0, 0, 6.29); ctx.stroke(); } ctx.restore();
+      ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(b.getAngle());
+      if (R.foCrack > 1) { // T69: the coil has unwound: a thin bare magnet core, two loose copper ends
+        const hw2 = R.hw * 0.55, t2 = performance.now() / 1000; // (T71a: bolder: the empty bobbin, the core a thin rod, the wire unwound off the side of the hull)
+        ctx.fillStyle = '#17120D'; ctx.fillRect(-0.3, -hw2, 0.2, 2 * hw2); // where the coil sat: an empty dark bay
+        ctx.fillStyle = '#8C8F86'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.8; for (const sg of [-1, 1]) { ctx.fillRect(-0.3, sg > 0 ? hw2 - 0.025 : -hw2, 0.2, 0.025); ctx.strokeRect(-0.3, sg > 0 ? hw2 - 0.025 : -hw2, 0.2, 0.025); } // bobbin flanges
+        ctx.fillStyle = f > 0.5 ? '#9BD4FF' : '#C9CBC4'; ctx.fillRect(-0.212, -hw2, 0.024, 2 * hw2); ctx.strokeRect(-0.212, -hw2, 0.024, 2 * hw2); // the bare core: a thin rod
+        ctx.lineCap = 'round'; const wire = []; for (let k = 0; k <= 40; k++) { const q = k / 40; wire.push([-0.2 + Math.cos(q * 19) * 0.04 + q * 0.18, hw2 * 0.6 + q * (R.hw * 1.2) + Math.sin(q * 19) * 0.035]); }
+        for (const [w2, c] of [[PX * 5, INK], [PX * 3, '#E0903F']]) { ctx.strokeStyle = c; ctx.lineWidth = w2; ctx.beginPath(); wire.forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-0.2, -hw2 * 0.8); ctx.quadraticCurveTo(-0.12, -hw2 * 1.2, -0.06, -hw2 * 0.95); ctx.stroke(); } ctx.lineCap = 'butt'; // the unwound wire hangs out over the side
+        if (Math.sin(t2 * 21) > 0.2) stumpSparks(-0.06, -hw2 * 0.95);
+      } else { ctx.strokeStyle = R.coil.hp > 0 ? (f > 0.5 ? '#9BD4FF' : '#B87333') : '#3a3530'; ctx.lineWidth = PX * 3; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse(-0.1 - k * 0.04, 0, 0.02, R.hw * 0.55, 0, 0, 6.29); ctx.stroke(); }
+        if (R.foCrack) { ctx.strokeStyle = '#E0903F'; ctx.lineWidth = PX * 2.4; ctx.beginPath(); ctx.moveTo(-0.1, R.hw * 0.55); ctx.quadraticCurveTo(-0.02, R.hw * 0.75, 0.05, R.hw * 0.6); ctx.stroke(); } } // (T69: a strand comes loose before the coil unwinds)
+      ctx.restore();
     }
     if (w === 'orbiter' && R.discs) {
       const c0 = b.getPosition(), spin = R.fx.spin || 0;
       if (R.l4.mode !== 'docked') { ctx.strokeStyle = `rgba(255,90,60,${0.15 + 0.25 * Math.min(1, spin)})`; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(c0.x, c0.y, R.r0 + (R.l4.ext || 0), 0, 6.29); ctx.stroke(); }
       for (const q of R.discs) if (q.attached) { const p = q.body.getPosition(); if (R.l4.mode !== 'docked') { ctx.strokeStyle = INK; ctx.lineWidth = 0.045; ctx.beginPath(); ctx.moveTo(c0.x, c0.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.strokeStyle = '#B9BBB4'; ctx.lineWidth = 0.022; ctx.stroke(); } drawBuzz(q, { buzzW: q.spin, buzzMax: 95, buzzR: 0.13 / 0.15 * 0.14 }); }
-      const a = R.rotor.getAngle(); ctx.save(); ctx.translate(c0.x, c0.y); ctx.rotate(a); ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, 0.1, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.fillStyle = HAZ; ctx.fillRect(-0.02, -0.09, 0.04, 0.18); ctx.restore();
+      const a = R.rotor.getAngle(); ctx.save(); ctx.translate(c0.x, c0.y); ctx.rotate(a);
+      if (R.foSpin) drawBareHub(R, t); else { if (R.foCrack === 1) { ctx.translate(0.012, -0.01); ctx.rotate(0.3); } // T71c: the lock cap (it slips before it shears off), and without it the bare hub
+      ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, 0.1, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.fillStyle = HAZ; ctx.fillRect(-0.02, -0.09, 0.04, 0.18);
+      if (R.foCrack === 1) { ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.moveTo(0.04, -0.09); ctx.lineTo(0.06, -0.03); ctx.lineTo(0.03, 0.02); ctx.stroke(); } }
+      ctx.restore();
     }
     if (w === 'jukebox' && R.records) {
       const st = R.l4, tp = b.getWorldPoint(planck.Vec2(st.tableAt[0], st.tableAt[1]));
@@ -778,6 +978,7 @@
       ctx.strokeStyle = '#8C8F86'; ctx.lineWidth = PX * 1.2; ctx.beginPath(); ctx.arc(tp.x, tp.y, 0.22, 0, 6.29); ctx.stroke();
       // the stack on its back (bottom first), then the record on the loader or the platter
       for (const q of R.records.filter(x => x.state === 'stack' && x.attached && !x.gone).sort((x, y) => x.idx - y.idx)) { const k = q.idx * 0.012; ctx.save(); ctx.translate(-k, -k); drawRecord(q, 0); ctx.restore(); }
+      if (R.fo && R.foCrate !== 'gone') { const sp = b.getWorldPoint(planck.Vec2(st.stackAt[0], st.stackAt[1])); ctx.save(); ctx.translate(sp.x, sp.y); ctx.rotate(b.getAngle() + (R.foTilt ? 0.18 : 0)); drawCrate(0.25, true); ctx.restore(); }   // T68: the record crate (its rim; the records sit in it)
       for (const q of R.records) if ((q.state === 'table' || q.state === 'load') && q.attached) drawRecord(q, q.state === 'table' ? st.rpm : 0, q.state === 'load');
       // the tone-arm loader: pivot on the side, arm to wherever it is carrying the record
       if (R.loader.hp > 0) {
@@ -790,9 +991,10 @@
       const lp = b.getWorldPoint(planck.Vec2(R.launcher.lp[0], R.launcher.lp[1])), a = R.bolaA || b.getAngle(), ok = R.launcher.hp > 0;
       if (R.gSaw && R.gSaw.attached) { const bp = R.gSaw.body.getPosition(), cp = b.getWorldPoint(planck.Vec2(R.hl - 0.02, 0)); ctx.strokeStyle = INK; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(bp.x, bp.y); ctx.stroke(); drawBuzz(R.gSaw, { buzzW: R.gSaw.spin, buzzMax: 110, buzzR: 0.15 }); }
       // the launcher: a turret with a bola loaded (two balls and a cord) while it is ready
-      ctx.save(); ctx.translate(lp.x, lp.y); ctx.rotate(a); ctx.fillStyle = ok ? '#8C8F86' : '#55524C'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; rr(0.02, -0.06, 0.3, 0.12, 0.02); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 0.12, 0, 6.29); ctx.fill(); ctx.stroke();
+      if (R.foFlick) { ctx.save(); ctx.translate(lp.x, lp.y); ctx.rotate(b.getAngle()); drawBolaBay(R, t); ctx.restore(); } else { // T71c: the turret is gone: its ring and the open magazine
+      ctx.save(); ctx.translate(lp.x, lp.y); ctx.rotate(a); if (R.foTilt) { ctx.translate(0.02, 0.025); ctx.rotate(0.22 * Math.sin(t * 17)); } ctx.fillStyle = ok ? '#8C8F86' : '#55524C'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; rr(0.02, -0.06, 0.3, 0.12, 0.02); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 0.12, 0, 6.29); ctx.fill(); ctx.stroke();
       if (ok && R.cool <= 0 && !(R.bolas && R.bolas.length)) { const sp = t * 6; ctx.strokeStyle = '#C9A26A'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.moveTo(0.2 + Math.cos(sp) * 0.09, Math.sin(sp) * 0.09); ctx.lineTo(0.2 - Math.cos(sp) * 0.09, -Math.sin(sp) * 0.09); ctx.stroke(); for (const sg of [1, -1]) { ctx.fillStyle = '#5B5E57'; ctx.beginPath(); ctx.arc(0.2 + sg * Math.cos(sp) * 0.09, sg * Math.sin(sp) * 0.09, 0.035, 0, 6.29); ctx.fill(); ctx.stroke(); } }
-      ctx.restore();
+      ctx.restore(); }
       // bolas in flight or wrapped: the cord and the two balls
       for (const B of R.bolas || []) { const p0 = B.balls[0].getPosition(), p1 = B.balls[1].getPosition();
         if (B.joint) { ctx.strokeStyle = '#3B2F22'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); ctx.strokeStyle = '#C9A26A'; ctx.lineWidth = 0.014; ctx.setLineDash([0.03, 0.02]); ctx.stroke(); ctx.setLineDash([]); }
@@ -813,6 +1015,8 @@
       ctx.fillStyle = 'rgba(30,26,22,0.85)'; ctx.beginPath(); ctx.arc(hx, 0, hr, 0, 6.29); ctx.fill();
       (R.hopper || []).forEach((d, n) => { const an = n * 2.1 + t * (R.fx.suck ? 3 : 0.5), rr3 = hr * (0.25 + 0.45 * ((n * 0.37) % 1)); ctx.save(); ctx.translate(hx + Math.cos(an) * rr3, Math.sin(an) * rr3); ctx.rotate(an * 1.7); ctx.fillStyle = d.kind === 'wheel' ? '#2A2622' : d.key === 'record' ? (d.col || '#E8C547') : d.kind === 'armour' ? '#8A8C84' : '#77796F'; ctx.strokeStyle = INK; ctx.lineWidth = PX; ctx.fillRect(-0.045, -0.03, 0.09, 0.06); ctx.strokeRect(-0.045, -0.03, 0.09, 0.06); ctx.restore(); });
       ctx.fillStyle = 'rgba(190,230,255,0.22)'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.arc(hx, 0, hr, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(hx - hr * 0.35, -hr * 0.4, hr * 0.35, hr * 0.15, -0.5, 0, 6.29); ctx.fill();
+      if (R.foCrack) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.moveTo(hx - hr * 0.1, -hr); ctx.lineTo(hx + hr * 0.08, -hr * 0.45); ctx.lineTo(hx - hr * 0.12, -hr * 0.1); ctx.lineTo(hx + hr * 0.1, hr * 0.3); ctx.lineTo(hx - hr * 0.05, hr); ctx.moveTo(hx + hr * 0.08, -hr * 0.45); ctx.lineTo(hx + hr * 0.6, -hr * 0.6); ctx.stroke(); } // T68: the hopper glass cracks
+      if (R.foCrack > 1) { ctx.fillStyle = '#17120D'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.moveTo(hx, 0); ctx.arc(hx, 0, hr, Math.PI - 0.55, Math.PI + 0.55); ctx.closePath(); ctx.fill(); ctx.stroke(); } // ... and breaks open at the back: the junk poured out there
       // the air cannon: a fat barrel from the hopper over the throat to the nose, kicks back when it fires
       const cok = R.cannon.hp > 0, kick = Math.max(0, 0.25 - (S.t - (st.last || -9))) * 0.4;
       ctx.fillStyle = cok ? '#4A4A46' : '#3a3530'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.4; rr(hx + hr * 0.5 - kick, -0.07, R.hl + 0.32 - hx - hr * 0.5, 0.14, 0.03); ctx.fill(); ctx.stroke();
@@ -823,7 +1027,7 @@
     }
     if (w === 'bricks' && R.bricks) { // BRICKLAYER: iron blocks on its back, a big slewing crane (cab, counterweight, lattice boom, hook)
       const st = R.l4;
-      for (const q of R.bricks.filter(x => x.state === 'stack' && x.attached && !x.gone).sort((x, y) => x.idx - y.idx)) { const k = q.idx * 0.016; ctx.save(); ctx.translate(-k, -k); drawBrick(q, false); ctx.restore(); }
+      for (const q of R.bricks.filter(x => x.state === 'stack' && x.attached && !x.gone).sort((x, y) => x.idx - y.idx)) { const k = q.idx * 0.016, ln = R.foLean ? q.idx * 0.045 : 0; ctx.save(); ctx.translate(-k - ln, -k + ln * 0.6); drawBrick(q, false); ctx.restore(); }   // (T67: a leaning stack, about to topple, slides over)
       const ok = R.crane.hp > 0, base = b.getWorldPoint(planck.Vec2(R.crane.lp[0], R.crane.lp[1])), rest = [-0.1 * R.hl, 0.55 * R.hw], at = st.armAt || rest, hk = b.getWorldPoint(planck.Vec2(at[0], at[1]));
       const ang = Math.atan2(hk.y - base.y, hk.x - base.x), bl = Math.max(0.3, Math.hypot(hk.x - base.x, hk.y - base.y));
       ctx.save(); ctx.translate(base.x, base.y); ctx.rotate(ang);
@@ -845,11 +1049,14 @@
       ctx.fillStyle = ok ? '#4A4A46' : '#3a3530'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.4; rr(gx, -0.065, R.hl * 1.05, 0.13, 0.03); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(gx + 0.04, -0.05, R.hl * 0.9, 0.02);
       if (loaded) { ctx.save(); ctx.translate(gx + R.hl * 1.05 + 0.08, 0); ctx.fillStyle = '#5B5E57'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.moveTo(0.1, 0); ctx.lineTo(-0.02, -0.12); ctx.lineTo(-0.06, -0.1); ctx.lineTo(-0.02, -0.03); ctx.lineTo(-0.1, -0.03); ctx.lineTo(-0.1, 0.03); ctx.lineTo(-0.02, 0.03); ctx.lineTo(-0.06, 0.1); ctx.lineTo(-0.02, 0.12); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); } // the grapnel loaded in the muzzle
       // the bungee drum: red rubber coils, they spin while it winches
-      const wx = R.winch.lp[0]; ctx.fillStyle = ok ? '#5B5E57' : '#3a3530'; ctx.lineWidth = PX * 2.4; rr(wx - 0.11, -R.hw * 0.62, 0.22, R.hw * 1.24, 0.04); ctx.fill(); ctx.stroke();
+      const wx = R.winch.lp[0];
+      if (R.foZip) drawBareDrum(R, wx, st.mode === 'zip' ? t * 6 : 0); else { // T71c: the bungee has snapped: a bare drum with steel cable, torn rubber ends
+      ctx.fillStyle = ok ? '#5B5E57' : '#3a3530'; ctx.lineWidth = PX * 2.4; rr(wx - 0.11, -R.hw * 0.62, 0.22, R.hw * 1.24, 0.04); ctx.fill(); ctx.stroke();
       const spin = st.mode === 'charge' ? t * 12 : 0; ctx.strokeStyle = '#D24B3A'; ctx.lineWidth = PX * 3; for (let k = 0; k < 6; k++) { const y = -R.hw * 0.55 + ((k * 0.19 * R.hw + spin * 0.02) % (R.hw * 1.1)); ctx.beginPath(); ctx.moveTo(wx - 0.09, y); ctx.lineTo(wx + 0.09, y + 0.03); ctx.stroke(); }
+      if (R.foFray) { ctx.strokeStyle = INK; ctx.lineWidth = PX * 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(wx - 0.05, R.hw * 0.6); ctx.quadraticCurveTo(wx - 0.15, R.hw * 0.8 + Math.sin(t * 15) * 0.03, wx - 0.22, R.hw * 0.7); ctx.stroke(); ctx.strokeStyle = '#D24B3A'; ctx.lineWidth = PX * 3; ctx.stroke(); ctx.lineCap = 'butt'; } } // (a frayed strand flaps before it snaps)
       ctx.restore();
     }
-    if (w === 'pogo' && R.leg) { // POGO: a big coil spring on the back, squeezed flatter as it charges; the landing marker while it crouches or flies
+    if (w === 'pogo' && R.leg && !R.foNoJump) { // POGO: a big coil spring on the back, squeezed flatter as it charges; the landing marker while it crouches or flies
       const st = R.l4, p0 = b.getPosition(), a0 = b.getAngle(), ok = R.leg.hp > 0, k = R.fx.spring || 0;
       if ((st.mode === 'crouch' || st.mode === 'air') && R.enemy && R.enemy.alive) {
         const tg = st.mode === 'air' ? st.to : [R.enemy.body.getPosition().x + R.enemy.body.getLinearVelocity().x * 0.8, R.enemy.body.getPosition().y + R.enemy.body.getLinearVelocity().y * 0.8];
@@ -860,7 +1067,24 @@
         const rOut = Math.min(R.hw, R.hl) * 0.78, turns = 5; ctx.fillStyle = '#2B2620'; ctx.beginPath(); ctx.arc(0, 0, rOut + 0.02, 0, 6.29); ctx.fill();
         ctx.strokeStyle = ok ? (k > 0.9 && Math.sin(t * 30) > 0 ? '#FF5A3C' : '#C9A227') : '#55524C'; ctx.lineWidth = PX * (3 + 2 * k); ctx.beginPath();
         for (let s2 = 0; s2 <= 1.0001; s2 += 0.01) { const r = rOut * (0.25 + 0.75 * s2) * (1 - 0.25 * k), an = s2 * turns * 6.2832; s2 ? ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r) : ctx.moveTo(Math.cos(an) * r, Math.sin(an) * r); } ctx.stroke(); // the coil seen from above, squeezed tighter as it charges
-        ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, rOut * 0.22, 0, 6.29); ctx.fill(); ctx.stroke(); bolt(0, 0); ctx.restore(); }
+        ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, rOut * 0.22, 0, 6.29); ctx.fill(); ctx.stroke(); bolt(0, 0);
+        if (R.fo && !R.fo.off) { // T69: the steel casing over the spring (two halves bolted along a seam), a slot shows the coil; cracked before it bursts
+          const rc = rOut + 0.025; ctx.fillStyle = '#A9ADA8'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.4; ctx.beginPath(); ctx.arc(0, 0, rc, 0, 6.29); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.arc(-rc * 0.25, -rc * 0.25, rc * 0.45, 0, 6.29); ctx.fill();
+          ctx.fillStyle = '#2B2620'; ctx.fillRect(-rc * 0.55, -0.035, rc * 1.1, 0.07); ctx.strokeStyle = ok ? (k > 0.9 && Math.sin(t * 30) > 0 ? '#FF5A3C' : '#C9A227') : '#55524C'; ctx.lineWidth = PX * 2.6; for (let x = -rc * 0.5; x < rc * 0.5; x += 0.04) { ctx.beginPath(); ctx.moveTo(x, -0.03 * (1 - 0.4 * k)); ctx.lineTo(x + 0.02, 0.03 * (1 - 0.4 * k)); ctx.stroke(); } // the coil through the slot
+          ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.moveTo(0, -rc); ctx.lineTo(0, -0.035); ctx.moveTo(0, 0.035); ctx.lineTo(0, rc); ctx.stroke(); for (const y of [-0.7, -0.4, 0.4, 0.7]) { bolt(-0.03, y * rc); bolt(0.03, y * rc); }
+          if (R.foCrack) { ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.moveTo(rc * 0.2, -rc * 0.95); ctx.lineTo(rc * 0.35, -rc * 0.6); ctx.lineTo(rc * 0.25, -rc * 0.4); ctx.lineTo(rc * 0.5, -rc * 0.15); ctx.stroke(); }
+        }
+        ctx.restore(); }
+    }
+    if (w === 'pogo' && R.foNoJump) { // T69: casing burst, spring gone: an empty socket, a torn stub of the spring, its winch showing
+      const p0 = b.getPosition(), rOut = Math.min(R.hw, R.hl) * 0.78; ctx.save(); ctx.translate(p0.x, p0.y); ctx.rotate(b.getAngle());
+      ctx.fillStyle = '#17120D'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, rOut + 0.02, 0, 6.29); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#6F7169'; ctx.lineWidth = PX * 2; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; ctx.beginPath(); ctx.moveTo(Math.cos(a) * rOut * 0.85, Math.sin(a) * rOut * 0.85); ctx.lineTo(Math.cos(a) * (rOut + 0.02), Math.sin(a) * (rOut + 0.02)); ctx.stroke(); } // the torn casing lugs
+      ctx.strokeStyle = '#C9A227'; ctx.lineWidth = PX * 3.5; ctx.beginPath(); for (let s2 = 0; s2 <= 1.0001; s2 += 0.02) { const r = rOut * (0.22 + 0.25 * s2), an = s2 * 1.6 * 6.2832; s2 ? ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r) : ctx.moveTo(Math.cos(an) * r, Math.sin(an) * r); } ctx.stroke(); // a stub of spring left on the mount
+      ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, rOut * 0.22, 0, 6.29); ctx.fill(); ctx.stroke(); bolt(0, 0);
+      ctx.fillStyle = '#4A4540'; ctx.fillRect(-rOut * 0.75, -0.05, rOut * 0.4, 0.1); ctx.strokeRect(-rOut * 0.75, -0.05, rOut * 0.4, 0.1); // the winch that squeezed it
+      ctx.restore();
     }
     if (w === 'rail' && R.coil) { // RAILGUN: two long rails down the middle and out past the nose, a capacitor bank that glows as it charges, arcs when full
       const st = R.l4, p0 = b.getPosition(), a0 = b.getAngle(), k = R.fx.caps || 0, ok = R.coil.hp > 0, kick = Math.max(0, 0.2 - (S.t - (st.last || -9))) * 0.5;
@@ -868,8 +1092,9 @@
       for (const y of [-1, 0, 1]) { ctx.fillStyle = R.caps.hp > 0 ? '#2B2620' : '#3a3530'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; rr(-R.hl * 0.85, y * 0.13 - 0.05, R.hl * 0.45, 0.1, 0.04); ctx.fill(); ctx.stroke(); ctx.fillStyle = `rgba(71,168,255,${0.25 + 0.75 * k})`; ctx.fillRect(-R.hl * 0.82, y * 0.13 - 0.03, R.hl * 0.39 * k, 0.06); } // capacitors
       const x0 = -R.hl * 0.35 - kick, x1 = R.hl + 0.32 - kick;
       ctx.fillStyle = '#3A3A36'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; rr(x0, -0.1, x1 - x0, 0.2, 0.02); ctx.fill(); ctx.stroke();
-      for (const y of [-0.065, 0.065]) { ctx.fillStyle = ok ? '#B87333' : '#55524C'; ctx.fillRect(x0 + 0.02, y - 0.02, x1 - x0 - 0.02, 0.04); ctx.strokeRect(x0 + 0.02, y - 0.02, x1 - x0 - 0.02, 0.04); } // the copper rails
-      for (let x = x0 + 0.08; x < x1 - 0.05; x += 0.12) { ctx.fillStyle = '#5B5E57'; ctx.fillRect(x, -0.1, 0.035, 0.2); } // clamps
+      for (const y of [-0.065, 0.065]) { ctx.save(); if (R.foPeel) { ctx.translate(x0 + 0.02, y); ctx.rotate(Math.sign(y) * 0.16); ctx.translate(-x0 - 0.02, -y); } ctx.fillStyle = ok ? '#B87333' : '#55524C'; ctx.fillRect(x0 + 0.02, y - 0.02, x1 - x0 - 0.02, 0.04); ctx.strokeRect(x0 + 0.02, y - 0.02, x1 - x0 - 0.02, 0.04); ctx.restore(); } // the copper rails (T68: peeled apart once the clamp has burst)
+      if (R.foPeel) { ctx.fillStyle = '#5B5E57'; for (const x of [x0 + 0.08, x0 + 0.2]) { ctx.fillRect(x, -0.1, 0.035, 0.05); ctx.fillRect(x, 0.05, 0.035, 0.05); } } // torn clamp stubs
+      else for (let x = x0 + 0.08; x < x1 - 0.05; x += 0.12) { ctx.fillStyle = '#5B5E57'; ctx.fillRect(x, -0.1, 0.035, 0.2); } // clamps
       if (k > 0.95 && ok) { ctx.strokeStyle = 'rgba(190,230,255,0.9)'; ctx.lineWidth = PX * 1.6; for (let a = 0; a < 3; a++) { const x = x0 + 0.1 + ((t * 7 + a * 0.37) % 1) * (x1 - x0 - 0.15); ctx.beginPath(); ctx.moveTo(x, -0.045); ctx.lineTo(x + (Math.random() - 0.5) * 0.04, 0); ctx.lineTo(x, 0.045); ctx.stroke(); } } // arcs between the rails
       if (R.mag && R.mag.length && ok) { ctx.fillStyle = '#D9DBD4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4; ctx.fillRect(x0 + 0.05, -0.03, 0.25, 0.06); ctx.strokeRect(x0 + 0.05, -0.03, 0.25, 0.06); } // the next slug in the breech
       if (S.t - (st.last || -9) < 0.1) { ctx.fillStyle = 'rgba(200,235,255,0.9)'; ctx.beginPath(); ctx.arc(x1 + 0.08, 0, 0.18, 0, 6.29); ctx.fill(); }
@@ -882,8 +1107,9 @@
         if (st.mode === 'out' || st.mode === 'reel') { ctx.strokeStyle = INK; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(nz.x, nz.y); ctx.lineTo(qp.x, qp.y); ctx.stroke(); ctx.strokeStyle = '#D9DBD4'; ctx.lineWidth = 0.012; ctx.setLineDash([0.04, 0.03]); ctx.stroke(); ctx.setLineDash([]); }
         if (st.mode !== 'loose') drawBuzz(q, { buzzW: q.spin || 0, buzzMax: 130, buzzR: 0.19 }); }
       const sp = b.getWorldPoint(planck.Vec2(R.spool.lp[0], R.spool.lp[1])); ctx.save(); ctx.translate(sp.x, sp.y); ctx.rotate(b.getAngle());
+      if (R.fo && R.foFree) { drawYoyoDrum(R, t); ctx.restore(); } else if (R.fo) { drawYoyoLid(0.15, R.foCrack === 1); ctx.restore(); } else { // T71c: its winch cover (and without it: the bare drum, the cable in slack loops)
       ctx.fillStyle = R.spool.hp > 0 ? '#5B5E57' : '#3a3530'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.arc(0, 0, 0.15, 0, 6.29); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#C9A26A'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, 0.1, 0, 6.29); ctx.stroke(); ctx.save(); ctx.rotate(st.mode === 'reel' ? t * 20 : 0); ctx.strokeStyle = INK; ctx.beginPath(); ctx.moveTo(-0.12, 0); ctx.lineTo(0.12, 0); ctx.stroke(); ctx.restore(); ctx.restore();
+      ctx.strokeStyle = '#C9A26A'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, 0.1, 0, 6.29); ctx.stroke(); ctx.save(); ctx.rotate(st.mode === 'reel' ? t * 20 : 0); ctx.strokeStyle = INK; ctx.beginPath(); ctx.moveTo(-0.12, 0); ctx.lineTo(0.12, 0); ctx.stroke(); ctx.restore(); ctx.restore(); }
     }
     // a robot with a bola round its wheels: cord coils on the tied side
     if (R.slots.some(s => s.tangled > 0)) for (const s of R.slots) if (s.tangled > 0 && s.wheel && s.wheel.attached) { const wp = b.getWorldPoint(planck.Vec2(s.lp[0], s.lp[1])); ctx.strokeStyle = '#C9A26A'; ctx.lineWidth = PX * 2.5; for (let k2 = 0; k2 < 3; k2++) { ctx.beginPath(); ctx.ellipse(wp.x, wp.y, 0.1 + k2 * 0.015, 0.06, b.getAngle() + k2 * 0.6, 0, 6.29); ctx.stroke(); } }
@@ -903,7 +1129,7 @@
     }
     if (w === 'roaster' && R.pincers) {
       for (const q of R.pincers) if (q.attached) onBody(q, () => { drawPart(q, '#8C8F86', R, decorate(q, R, 0)); ctx.fillStyle = '#D9DBD4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.2; for (const x of [0.16, 0.28, 0.4]) { ctx.beginPath(); ctx.moveTo(x - 0.025, 0); ctx.lineTo(x, -q.side * 0.07); ctx.lineTo(x + 0.025, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); } bolt(0.03, 0); bolt(0.22, 0); }); // serrated teeth on the inside of each claw
-      { const tk = b.getWorldPoint(planck.Vec2(-0.55 * R.hl, 0)); ctx.save(); ctx.translate(tk.x, tk.y); ctx.rotate(b.getAngle()); ctx.fillStyle = '#B8423A'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; for (const y of [-0.11, 0.11]) { rr(-0.14, y - 0.075, 0.28, 0.15, 0.07); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-0.1, y - 0.06, 0.2, 0.025); ctx.fillStyle = '#B8423A'; } ctx.fillStyle = HAZ; ctx.fillRect(-0.03, -0.2, 0.06, 0.4); ctx.restore(); } // twin fuel tanks on its back
+      { const tk = b.getWorldPoint(planck.Vec2(-0.55 * R.hl, 0)); ctx.save(); ctx.translate(tk.x, tk.y); ctx.rotate(b.getAngle()); if (R.foTrail) drawTankCradle(R, t); else drawTanks(R.foTilt); ctx.restore(); } // twin fuel tanks on its back (T71c: torn out: the empty cradle and the burning fuel line)
       const nz = b.getWorldPoint(planck.Vec2(R.nozzle.lp[0], R.nozzle.lp[1])), a = b.getAngle(), on = R.nozzle.hp > 0;
       ctx.save(); ctx.translate(nz.x, nz.y); ctx.rotate(a); ctx.fillStyle = on ? '#8C8F86' : '#55524C'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; rr(0.02, -0.05, 0.3, 0.1, 0.01); ctx.fill(); ctx.stroke(); rr(0.26, -0.075, 0.08, 0.15, 0.02); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 0.1, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#C0392B'; ctx.beginPath(); ctx.arc(-0.05, 0.11, 0.045, 0, 6.29); ctx.fill(); ctx.stroke();
       if (on && R.alive) { ctx.fillStyle = '#5AB0FF'; ctx.beginPath(); ctx.arc(0.3, 0, 0.012, 0, 6.29); ctx.fill(); } ctx.restore();
@@ -929,9 +1155,39 @@
       const cols = ['#D9B43A', '#47A8FF', '#FF5A3C'], an = [0, 2.094, -2.094], st = R.l4;
       for (let k = 0; k < 3; k++) { const lit = st.sel === k ? 1 : st.want === k ? (Math.sin(t * 20) > 0 ? 1 : 0.2) : 0.15; ctx.globalAlpha = 0.3 + 0.7 * lit; ctx.fillStyle = cols[k]; ctx.beginPath(); ctx.arc(Math.cos(an[k]) * 0.1, Math.sin(an[k]) * 0.1, 0.028, 0, 6.29); ctx.fill(); if (lit > 0.5) { ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(Math.cos(an[k]) * 0.1, Math.sin(an[k]) * 0.1, 0.07, 0, 6.29); ctx.fill(); } ctx.globalAlpha = 1; }
       ctx.restore();
+      if (R.fo && !R.fo.off) { ctx.save(); ctx.translate(c0.x, c0.y); ctx.rotate(b.getAngle()); if (R.foTilt) ctx.translate(0.05, 0.035); drawHat(0.21); ctx.restore(); }   // T68: the yellow hat over its brain
+      else if (R.foRandom) drawBrain(c0, t);   // T68: hat off: the brain, a wheel of six tools that picks at random
       if (R.swing > 0 || R.recover > 0) { const s = R.swing > 0 ? 1 - R.swing / 0.2 : R.recover / 0.45, hx = R.hl * 0.6 + 0.35 * s, k2 = 1 + 0.5 * Math.sin(Math.PI * s); ctx.save(); const p = b.getPosition(); ctx.translate(p.x, p.y); ctx.rotate(b.getAngle()); ctx.strokeStyle = INK; ctx.lineWidth = 0.06 * k2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(hx, 0); ctx.stroke(); ctx.translate(hx, 0); ctx.scale(k2, k2); ctx.fillStyle = '#B9BBB4'; ctx.lineWidth = PX * 2; path([[-0.04, -0.13], [0.05, -0.1], [0.05, 0.1], [-0.04, 0.13]]); ctx.fill(); ctx.stroke(); ctx.restore(); }
       if (st.think > 0) { const p = b.getPosition(); ctx.fillStyle = 'rgba(183,154,216,0.9)'; ctx.font = '700 0.16px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.fillText('♞', p.x, p.y - R.hl - 0.12); }
     }
+  }
+  function drawCrate(h, onRobot) { // T68: Jukebox's wooden record crate from above: on the robot only the rim shows round the records; tipped over on the floor, its open box
+    ctx.strokeStyle = INK; ctx.lineWidth = PX * 2;
+    if (onRobot) { ctx.fillStyle = '#7A5A3A'; ctx.beginPath(); ctx.rect(-h, -h, 2 * h, 2 * h); ctx.rect(h - 0.045, -h + 0.045, -2 * h + 0.09, 2 * h - 0.09); ctx.fill('evenodd'); ctx.strokeRect(-h, -h, 2 * h, 2 * h); ctx.strokeRect(-h + 0.045, -h + 0.045, 2 * h - 0.09, 2 * h - 0.09);
+      ctx.strokeStyle = 'rgba(43,33,24,0.5)'; ctx.lineWidth = PX; for (const k of [-0.5, 0, 0.5]) { ctx.beginPath(); ctx.moveTo(-h, k * h); ctx.lineTo(-h + 0.045, k * h); ctx.moveTo(h - 0.045, k * h); ctx.lineTo(h, k * h); ctx.stroke(); } return; }
+    ctx.fillStyle = '#7A5A3A'; ctx.fillRect(-h, -h * 0.94, 2 * h, 1.88 * h); ctx.strokeRect(-h, -h * 0.94, 2 * h, 1.88 * h); ctx.fillStyle = '#3D2C1C'; ctx.fillRect(-h + 0.035, -h * 0.94 + 0.035, 2 * h - 0.07, 1.88 * h - 0.07); ctx.strokeRect(-h + 0.035, -h * 0.94 + 0.035, 2 * h - 0.07, 1.88 * h - 0.07);
+    ctx.strokeStyle = 'rgba(239,232,218,0.25)'; ctx.lineWidth = PX * 1.2; for (const k of [-0.3, 0.3]) { ctx.beginPath(); ctx.moveTo(-h + 0.05, k * h); ctx.lineTo(h - 0.05, k * h); ctx.stroke(); }
+  }
+  function drawHat(r) { // T68: Grandmaster's hat seen from above: a gold brim, a crown with a dark band
+    ctx.fillStyle = 'rgba(20,14,8,0.25)'; ctx.beginPath(); ctx.arc(0.03, 0.03, r, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#E3B83A'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#2B2118'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.arc(0, 0, r * 0.66, 0, 6.29); ctx.stroke();
+    ctx.fillStyle = '#F0CB55'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.arc(0, 0, r * 0.58, 0, 6.29); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(-r * 0.2, -r * 0.25, r * 0.25, r * 0.09, -0.6, 0, 6.29); ctx.fill();
+  }
+  function drawBrain(c0, t) { // T68: the tool wheel under Grandmaster's hat: six tools round a red "?", turning
+    const r = 0.2; ctx.save(); ctx.translate(c0.x, c0.y); ctx.fillStyle = '#24211E'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.fill(); ctx.stroke();
+    ctx.rotate(t * 1.2); ctx.strokeStyle = '#5A544D'; ctx.lineWidth = PX * 1.2; ctx.setLineDash([PX * 3, PX * 3]); ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, 6.29); ctx.stroke(); ctx.setLineDash([]);
+    for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k / 6 * 6.283); ctx.translate(0, -r * 0.68); ctx.lineWidth = PX * 1.2; ctx.strokeStyle = '#EFE8DA';
+      if (k === 0) { ctx.fillStyle = '#A9ADA8'; ctx.beginPath(); for (let j = 0; j < 12; j++) { const a = j / 12 * 6.283, rr = j % 2 ? 0.028 : 0.04; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }          // gear
+      else if (k === 1) { ctx.fillStyle = '#6F746F'; ctx.fillRect(-0.03, -0.03, 0.06, 0.035); ctx.fillStyle = '#B9824A'; ctx.fillRect(-0.007, 0.005, 0.014, 0.035); }  // hammer
+      else if (k === 2) { ctx.fillStyle = '#A9ADA8'; ctx.beginPath(); ctx.moveTo(0, -0.045); ctx.lineTo(-0.02, 0.03); ctx.lineTo(0.02, 0.03); ctx.closePath(); ctx.fill(); } // spike
+      else if (k === 3) { ctx.strokeStyle = '#E3B83A'; ctx.lineWidth = PX * 3; ctx.beginPath(); ctx.arc(0, 0, 0.025, Math.PI, 0); ctx.lineTo(0.025, 0.025); ctx.moveTo(-0.025, 0); ctx.lineTo(-0.025, 0.025); ctx.stroke(); }   // magnet
+      else if (k === 4) { ctx.fillStyle = '#C4521E'; ctx.beginPath(); ctx.moveTo(-0.022, 0.03); ctx.lineTo(0.022, 0.03); ctx.lineTo(0.01, -0.01); ctx.lineTo(0, -0.045); ctx.lineTo(-0.01, -0.01); ctx.closePath(); ctx.fill(); } // flame
+      else { ctx.strokeStyle = '#A9ADA8'; ctx.lineWidth = PX * 2.4; ctx.beginPath(); ctx.moveTo(0, 0.04); ctx.lineTo(0, -0.015); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -0.028, 0.017, 0, 6.29); ctx.stroke(); } // wrench
+      ctx.restore(); }
+    ctx.rotate(-t * 1.2); ctx.fillStyle = '#D8402F'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, 6.29); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = `800 ${r * 0.42}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, r * 0.02); ctx.textBaseline = 'alphabetic'; ctx.restore();
   }
   function onBody(part, f) { const b = part.body, p = b.getPosition(); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(b.getAngle()); f(); ctx.restore(); }
   function drawShell(part, R, i) {
@@ -947,8 +1203,319 @@
     });
     if (w > 0.25) { const p = part.body.getPosition(); ctx.strokeStyle = `rgba(255,255,255,${w * 0.55})`; ctx.lineWidth = PX * 2.5; for (let k = 0; k < 3; k++) { const a0 = part.body.getAngle() + k * 2.1; ctx.beginPath(); ctx.arc(p.x, p.y, rad + 0.04, a0, a0 + 0.9 * w); ctx.stroke(); } }
   }
+  function drawFlywheel(part, R) { // T68: Gyro's bare gold flywheel (its shell is gone): spokes, a dark hub, out of true (it wobbles)
+    const rad = Math.max(...part.verts.map(v => Math.hypot(v[0], v[1]))), w = R ? Math.min(1, R.bladeW / R.bladeMax) : 0, p = part.body.getPosition();
+    if (w > 0.25) { ctx.strokeStyle = `rgba(232,197,71,${0.3 + 0.4 * w})`; ctx.lineWidth = PX * 2.2; ctx.setLineDash([PX * 5, PX * 4]); ctx.beginPath(); ctx.arc(p.x + Math.cos(part.body.getAngle()) * 0.03, p.y + Math.sin(part.body.getAngle()) * 0.03, rad + 0.04, 0, 6.29); ctx.stroke(); ctx.setLineDash([]); } // the wobble track, off centre
+    onBody(part, () => {
+      ctx.fillStyle = '#E3B83A'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.4; ctx.beginPath(); ctx.arc(0, 0, rad, 0, 6.29); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,80,10,0.55)'; ctx.lineWidth = PX * 1.2; ctx.beginPath(); ctx.arc(0, 0, rad * 0.86, 0, 6.29); ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; for (let k = 0; k < 6; k++) { const t = k / 6 * 6.283 + 0.3; ctx.beginPath(); ctx.moveTo(Math.cos(t) * rad * 0.28, Math.sin(t) * rad * 0.28); ctx.lineTo(Math.cos(t) * rad * 0.97, Math.sin(t) * rad * 0.97); ctx.stroke(); }
+      ctx.fillStyle = '#2A2622'; ctx.beginPath(); ctx.arc(0, 0, rad * 0.3, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#D8402F'; ctx.beginPath(); ctx.arc(0, 0, rad * 0.08, 0, 6.29); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.ellipse(-rad * 0.35, -rad * 0.45, rad * 0.3, rad * 0.1, -0.6, 0, 6.29); ctx.fill();
+    });
+    if (w > 0.4) { ctx.strokeStyle = `rgba(255,255,255,${w * 0.5})`; ctx.lineWidth = PX * 2.5; for (let k = 0; k < 3; k++) { const a0 = part.body.getAngle() + k * 2.1; ctx.beginPath(); ctx.arc(p.x, p.y, rad * 0.75, a0, a0 + 0.8 * w); ctx.stroke(); } }
+  }
+  // T68: what a breakaway piece leaves on the robot (robot frame, under the turret): Whaler's split hull with the winch drum
+  function stumpSparks(x, y) { // T69: a sparking stump (robot frame): a ragged dark end, a bright spark now and then
+    ctx.fillStyle = '#17120D'; ctx.beginPath(); ctx.arc(x, y, 0.024, 0, 6.29); ctx.fill();
+    const t = performance.now() / 1000, on = Math.sin(t * 23 + x * 40) > 0.2;
+    ctx.strokeStyle = on ? '#FFE14D' : '#9BE3FF'; ctx.lineWidth = PX * 1.8; ctx.beginPath();
+    for (let k = 0; k < 4; k++) { const a = k * 1.7 + t * 9 % 6.28, r = on ? 0.07 : 0.045; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * r * 0.55, y + Math.sin(a + 0.4) * r * 0.55); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+    ctx.stroke(); if (on) { ctx.fillStyle = 'rgba(255,225,77,0.35)'; ctx.beginPath(); ctx.arc(x, y, 0.05, 0, 6.29); ctx.fill(); }
+  }
+  function hydraHead(sc) { // T69: one Hydra head from above, pointing along +x: a steel jaw of spikes, two red eyes
+    ctx.fillStyle = '#C9CBC4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.8 / sc;
+    path([[-0.1, -0.08], [0.06, -0.1], [0.02, -0.04], [0.14, -0.05], [0.07, 0], [0.14, 0.05], [0.02, 0.04], [0.06, 0.1], [-0.1, 0.08]]); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#D8402F'; for (const y of [-0.035, 0.035]) { ctx.beginPath(); ctx.arc(-0.03, y, 0.016, 0, 6.29); ctx.fill(); }
+  }
+  function drawHood(R, tilt) { // T69: Blacksmith's dark hood over the forge on its back (robot frame): a sloped box with vent slats, behind the hammer
+    const hl = R.hl, hw = R.hw, x0 = -hl * 0.95, x1 = -hl * 0.18, y = hw * 0.72; ctx.save(); if (tilt) { ctx.translate(0.04, 0.03); ctx.rotate(0.08); }
+    ctx.fillStyle = 'rgba(20,14,8,0.3)'; ctx.fillRect(x0 + 0.03, -y + 0.03, x1 - x0, 2 * y);
+    ctx.fillStyle = '#4b4a47'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.4; path([[x0, -y], [x1, -y * 0.88], [x1, y * 0.88], [x0, y]]); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#353431'; ctx.lineWidth = PX * 1.4; const ix = x0 + 0.06, iw = x1 - x0 - 0.14; ctx.fillRect(ix, -y * 0.55, iw, y * 1.1); ctx.strokeRect(ix, -y * 0.55, iw, y * 1.1);
+    ctx.strokeStyle = '#232220'; ctx.lineWidth = PX * 2; for (let k = 1; k < 5; k++) { const x = ix + iw * k / 5; ctx.beginPath(); ctx.moveTo(x, -y * 0.5); ctx.lineTo(x, y * 0.5); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(255,140,40,0.45)'; for (let k = 0; k < 5; k++) ctx.fillRect(ix + iw * (k + 0.35) / 5, -y * 0.45, iw * 0.06, y * 0.9); // the glow shows between the slats
+    bolt(x0 + 0.03, -y + 0.04); bolt(x0 + 0.03, y - 0.04); bolt(x1 - 0.03, -y * 0.88 + 0.04); bolt(x1 - 0.03, y * 0.88 - 0.04);
+    ctx.restore();
+  }
+  function drawForge(R, heat, pause) { // T69: the open forge on its back (robot frame): glowing coals in a firebox, hotter as it heats up; when it overheats it flares
+    const hl = R.hl, hw = R.hw, t = performance.now() / 1000, fl = 0.85 + 0.15 * Math.sin(t * 11), hot = pause ? 1 : 0.55 + 0.45 * heat, cx = -hl * 0.56, w2 = hl * 0.42, h2 = hw * 0.74; // (T71a: bolder: bigger firebox, brighter glow, flames, torn hood hinges)
+    const g = ctx.createRadialGradient(cx, 0, 0.02, cx, 0, hl * 1.15); g.addColorStop(0, `rgba(255,227,138,${0.9 * fl})`); g.addColorStop(0.45, `rgba(240,138,43,${0.75 * hot})`); g.addColorStop(1, 'rgba(196,82,30,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, 0, hl * 1.15, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#3a1d10'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.4; ctx.fillRect(cx - w2, -h2, 2 * w2, 2 * h2); ctx.strokeRect(cx - w2, -h2, 2 * w2, 2 * h2);
+    const co = [[-0.6, -0.55, 0.3, '#F08A2B'], [0.1, -0.6, 0.25, '#FFD35A'], [0.55, -0.2, 0.32, '#F08A2B'], [-0.1, 0.05, 0.36, '#FFD35A'], [-0.6, 0.4, 0.24, '#D8402F'], [0.45, 0.5, 0.22, '#D8402F'], [0.0, 0.62, 0.22, '#F08A2B'], [-0.45, -0.05, 0.2, '#FFD35A']];
+    for (const [x, y, r, c] of co) { ctx.fillStyle = pause && Math.sin(t * 30 + x * 50) > 0 ? '#FFF4C2' : c; ctx.strokeStyle = '#8e3a14'; ctx.lineWidth = PX * 1.2; ctx.beginPath(); ctx.arc(cx + x * w2 * 0.8, y * h2 * 0.8, r * w2 * 0.6, 0, 6.29); ctx.fill(); ctx.stroke(); }
+    for (let k = 0; k < 5; k++) { const y = -h2 * 0.8 + k * h2 * 0.4, fh = 0.06 + 0.035 * Math.sin(t * 13 + k * 1.7); ctx.fillStyle = k % 2 ? 'rgba(255,211,90,0.9)' : 'rgba(240,138,43,0.9)'; ctx.beginPath(); ctx.moveTo(cx + w2 * 0.2, y - 0.03); ctx.quadraticCurveTo(cx + w2 * 0.2 + fh, y + Math.sin(t * 9 + k) * 0.015, cx + w2 * 0.2 + fh * 1.6, y); ctx.quadraticCurveTo(cx + w2 * 0.2 + fh, y + 0.01, cx + w2 * 0.2, y + 0.03); ctx.closePath(); ctx.fill(); } // flames lick out of the coals
+    ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; for (const sg of [-1, 1]) { ctx.fillStyle = '#4b4a47'; path([[cx - w2 - 0.05, sg * h2 - 0.035], [cx - w2 + 0.03, sg * h2 - 0.035], [cx - w2 + 0.045, sg * h2], [cx - w2 + 0.02, sg * h2 + 0.03], [cx - w2 - 0.05, sg * h2 + 0.035]]); ctx.fill(); ctx.stroke(); bolt(cx - w2 - 0.02, sg * h2); } // torn hood hinges
+    if (pause) { ctx.strokeStyle = `rgba(255,59,43,${0.5 + 0.4 * Math.sin(t * 18)})`; ctx.lineWidth = PX * 4; ctx.strokeRect(cx - w2 - 0.03, -h2 - 0.03, 2 * w2 + 0.06, 2 * h2 + 0.06); }
+  }
+  // ---- T71a (parts that fly off, batch A): Forklift's counterweight and engine, Snapjaw's ram cover and leaking ram, Mincer's bare spindle ----
+  function hazStripes(x0, y0, w, h) { ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip(); ctx.fillStyle = '#E3B83A'; ctx.fillRect(x0, y0, w, h); ctx.fillStyle = '#2B2118'; for (let k = -6; k < 12; k++) { const y = y0 + k * 0.06; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y + w * 0.8); ctx.lineTo(x0 + w, y + w * 0.8 + 0.03); ctx.lineTo(x0, y + 0.03); ctx.closePath(); ctx.fill(); } ctx.restore(); }
+  function drawWeightBlock(hw, onRobot) { // Forklift's counterweight from above (block frame, centred): cast iron, a hazard band, two lifting eyes
+    const x0 = -0.13, w = 0.27, y = hw;
+    ctx.fillStyle = '#3F3D3A'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.4; rr(x0, -y, w, 2 * y, 0.035); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.fillRect(x0 + 0.02, -y + 0.02, w - 0.04, 0.025);
+    hazStripes(x0 + 0.17, -y + 0.03, 0.07, 2 * y - 0.06); ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4; ctx.strokeRect(x0 + 0.17, -y + 0.03, 0.07, 2 * y - 0.06);
+    for (const yy of [-y * 0.55, y * 0.55]) { ctx.strokeStyle = INK; ctx.lineWidth = PX * 4; ctx.beginPath(); ctx.arc(x0 + 0.06, yy, 0.025, 0, 6.29); ctx.stroke(); ctx.strokeStyle = '#8C8F86'; ctx.lineWidth = PX * 2; ctx.stroke(); }
+    ctx.fillStyle = '#F2EEE6'; ctx.font = `800 ${0.06}px IBM Plex Mono, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.save(); ctx.translate(x0 + 0.075, 0); ctx.rotate(-Math.PI / 2); ctx.font = `800 ${0.075}px IBM Plex Mono, monospace`; ctx.fillText('14 KG', 0, 0); ctx.restore();
+  }
+  function drawEngine(R) { // what the counterweight hid (robot frame): a little engine block, a radiator fan that spins, an exhaust that puffs
+    const hl = R.hl, hw = R.hw, t = performance.now() / 1000, x0 = -hl - 0.02, x1 = -hl * 0.25, ey = hw * 0.62;
+    ctx.fillStyle = '#17120D'; ctx.fillRect(x0, -ey - 0.03, x1 - x0, 2 * ey + 0.06); // the bay, dark
+    ctx.fillStyle = '#8E3A14'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; rr(-hl * 0.78, -ey * 0.7, hl * 0.48, ey * 1.4, 0.02); ctx.fill(); ctx.stroke(); // engine block (rust red)
+    for (let k = 0; k < 4; k++) { const y = -ey * 0.52 + k * ey * 0.35; ctx.fillStyle = '#B9BBB4'; ctx.beginPath(); ctx.arc(-hl * 0.55, y, 0.035, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#4A4540'; ctx.beginPath(); ctx.arc(-hl * 0.55, y, 0.012, 0, 6.29); ctx.fill(); } // cylinder heads
+    const fx = -hl * 0.86, fr = Math.min(0.15, ey * 0.8); ctx.fillStyle = '#4A4540'; ctx.beginPath(); ctx.arc(fx, 0, fr, 0, 6.29); ctx.fill(); ctx.stroke(); // radiator fan
+    ctx.save(); ctx.translate(fx, 0); ctx.rotate(t * 14); ctx.fillStyle = '#D9B43A'; for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.ellipse(fr * 0.5, 0, fr * 0.42, fr * 0.16, 0.4, 0, 6.29); ctx.fill(); ctx.lineWidth = PX * 1.2; ctx.stroke(); } ctx.restore();
+    ctx.fillStyle = '#2B2620'; ctx.beginPath(); ctx.arc(fx, 0, 0.02, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 0.05; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-hl * 0.5, ey * 0.75); ctx.lineTo(-hl * 0.95, ey + 0.02); ctx.stroke(); ctx.strokeStyle = '#8C8F86'; ctx.lineWidth = 0.03; ctx.stroke(); ctx.lineCap = 'butt'; // exhaust pipe
+    for (let k = 0; k < 3; k++) { const q = ((t * 0.8 + k / 3) % 1), px = -hl * 0.95 - q * 0.25, py = ey + 0.02 + q * 0.12; ctx.fillStyle = `rgba(90,86,80,${0.45 * (1 - q)})`; ctx.beginPath(); ctx.arc(px, py, 0.03 + q * 0.06, 0, 6.29); ctx.fill(); }
+    ctx.strokeStyle = '#2B2118'; ctx.lineWidth = PX * 2.5; ctx.beginPath(); ctx.moveTo(-hl * 0.3, -ey * 0.3); ctx.quadraticCurveTo(0, -ey * 0.5, 0.25 * hl, -0.04); ctx.stroke(); ctx.strokeStyle = '#C0392B'; ctx.lineWidth = PX * 1.4; ctx.stroke(); // hose to the lift ram
+  }
+  function drawRamCover(R, tilt) { // Snapjaw: the steel cover over its hydraulic ram (robot frame)
+    const cx = 0.15 * R.hl; ctx.save(); ctx.translate(cx, 0); ctx.scale(1.35, 1.35); if (tilt) { ctx.translate(0.03, 0.025); ctx.rotate(0.15); }
+    ctx.fillStyle = 'rgba(20,14,8,0.3)'; ctx.fillRect(-0.12, -0.09, 0.3, 0.22);
+    ctx.fillStyle = '#9A9C94'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.4; path([[-0.15, -0.11], [0.13, -0.11], [0.16, -0.07], [0.16, 0.07], [0.13, 0.11], [-0.15, 0.11]]); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-0.13, -0.09, 0.26, 0.025);
+    hazStripes(-0.1, -0.03, 0.2, 0.06); ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.2; ctx.strokeRect(-0.1, -0.03, 0.2, 0.06);
+    for (const [x, y] of [[-0.12, -0.08], [0.11, -0.08], [-0.12, 0.08], [0.11, 0.08]]) if (!(tilt && x > 0 && y < 0)) bolt(x, y);
+    ctx.restore();
+  }
+  function drawLeakyRam(R) { // what the cover hid: the hydraulic ram (red cylinder, chrome rod to the jaws) and a split hose spitting oil
+    const hl = R.hl, t = performance.now() / 1000, cx = 0.15 * hl;
+    ctx.fillStyle = '#17120D'; ctx.fillRect(cx - 0.21, -0.16, 0.44, 0.32);
+    ctx.fillStyle = '#B23A2B'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; rr(cx - 0.17, -0.08, 0.24, 0.16, 0.035); ctx.fill(); ctx.stroke(); // the ram
+    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(cx - 0.12, -0.045, 0.16, 0.015);
+    ctx.fillStyle = '#E4E1DA'; ctx.fillRect(cx + 0.06, -0.018, hl - cx - 0.02, 0.036); ctx.strokeRect(cx + 0.06, -0.018, hl - cx - 0.02, 0.036); // chrome rod to the jaws
+    ctx.strokeStyle = INK; ctx.lineWidth = PX * 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - 0.12, 0.05); ctx.quadraticCurveTo(cx - 0.2, 0.16, cx - 0.04, 0.12); ctx.stroke(); ctx.strokeStyle = '#2E2A25'; ctx.lineWidth = PX * 3.5; ctx.stroke(); ctx.lineCap = 'butt'; // the hose, split at its end
+    const sx = cx - 0.04, sy = 0.12; ctx.fillStyle = '#17120D'; for (let k = 0; k < 6; k++) { const q = ((t * 1.7 + k / 6) % 1), a = 0.9 + Math.sin(k * 2.3) * 0.6; ctx.globalAlpha = 1 - q; ctx.beginPath(); ctx.arc(sx + Math.cos(a) * q * 0.2, sy + Math.sin(a) * q * 0.2, 0.012 + q * 0.02, 0, 6.29); ctx.fill(); } ctx.globalAlpha = 1; // oil spurting
+    ctx.fillStyle = 'rgba(18,14,10,0.6)'; ctx.beginPath(); ctx.ellipse(sx + 0.05, sy + 0.05, 0.07, 0.035, 0.6, 0, 6.29); ctx.fill(); // a slick on the hull
+    ctx.fillStyle = 'rgba(140,130,190,0.35)'; ctx.beginPath(); ctx.ellipse(sx + 0.04, sy + 0.04, 0.03, 0.012, 0.6, 0, 6.29); ctx.fill();
+  }
+  function drawSpindle(R) { // Mincer: the bare spindle where a grinder flew off: its drive gear, a hex nut, the torn drive belt
+    const [px, py] = R.foSpindle, t = performance.now() / 1000, sg = Math.sign(py) || 1;
+    ctx.strokeStyle = '#2B2620'; ctx.lineWidth = 0.035; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(px - 0.2, py - sg * 0.1); ctx.lineTo(px - 0.07, py - sg * 0.03); ctx.stroke(); // the belt from the motor ...
+    ctx.beginPath(); ctx.moveTo(px - 0.07, py - sg * 0.03); ctx.quadraticCurveTo(px - 0.02 + Math.sin(t * 25) * 0.03, py + sg * 0.12, px + 0.08, py + sg * 0.1 + Math.cos(t * 25) * 0.03); ctx.stroke(); ctx.lineCap = 'butt'; // ... torn, flapping
+    ctx.strokeStyle = INK; ctx.lineWidth = 0.045; ctx.beginPath(); ctx.moveTo(R.hl - 0.04, py); ctx.lineTo(px, py); ctx.stroke(); // the spindle arm
+    ctx.save(); ctx.translate(px, py); ctx.rotate(t * 30); ctx.fillStyle = '#C9A227'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath();
+    for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283, r = k % 2 ? 0.1 : 0.08; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke(); // drive gear
+    ctx.fillStyle = '#6F7169'; ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; ctx.lineTo(Math.cos(a) * 0.035, Math.sin(a) * 0.035); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#17120D'; ctx.fillRect(-0.075, -0.008, 0.03, 0.016); ctx.fillRect(0.045, -0.008, 0.03, 0.016); // nut, gear holes
+    ctx.restore(); stumpSparks(px + 0.02, py + sg * 0.02);
+  }
+  function drawChainEnd(part) { // Wrecker: the broken end of its flail chain: two links, the last one torn open
+    const b = part.body, p = b.getPosition(), a = b.getAngle();
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(a); ctx.scale(1.7, 1.7); ctx.lineCap = 'round';
+    for (const [w, c] of [[PX * 6, INK], [PX * 3.5, '#8C8F86']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.ellipse(-0.015, 0, 0.035, 0.022, 0, 0, 6.29); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0.035, 0, 0.035, 0.022, 1.57, 0.5, 5.6); ctx.stroke(); }
+    ctx.strokeStyle = '#FFE14D'; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.moveTo(0.06, -0.01); ctx.lineTo(0.08, -0.03); ctx.moveTo(0.06, 0.01); ctx.lineTo(0.085, 0.02); ctx.stroke(); ctx.lineCap = 'butt';
+    ctx.restore();
+  }
+  // ---- T71b (batch B) ----
+  function drawSmoothBar(R) { // Corkscrew without its screw thread: a smooth hex bar with a chisel point, glowing where it rubs (auger frame)
+    const t = performance.now() / 1000, rub = R.l4 && R.l4.bite > 0 ? 1 : 0, vs = [[-0.1, -0.055], [0.26, -0.05], [0.34, 0], [0.26, 0.05], [-0.1, 0.055]];
+    path(vs); ctx.fillStyle = '#A7AAA2'; ctx.fill();
+    ctx.save(); path(vs); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.32)'; ctx.fillRect(-0.1, -0.05, 0.38, 0.025); ctx.fillStyle = 'rgba(20,14,8,0.22)'; ctx.fillRect(-0.1, 0.022, 0.38, 0.03); // the hex facets
+    const ph = ((R.l4.spin || 0) * 0.05) % 0.12; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = PX * 1.4; for (let x = -0.1 + ph; x < 0.3; x += 0.12) { ctx.beginPath(); ctx.moveTo(x, -0.05); ctx.lineTo(x, 0.05); ctx.stroke(); } // it spins: the facet edges flick past
+    const g = 0.35 + 0.35 * rub + 0.1 * Math.sin(t * 9); const gr = ctx.createLinearGradient(0.05, 0, 0.34, 0); gr.addColorStop(0, 'rgba(255,120,30,0)'); gr.addColorStop(1, `rgba(255,${110 + 60 * rub},30,${g})`); ctx.fillStyle = gr; ctx.fillRect(0, -0.06, 0.36, 0.12); // the end is hot from rubbing
+    for (const x of [0.02, 0.1]) { ctx.fillStyle = '#5B5E57'; ctx.fillRect(x - 0.004, -0.05, 0.008, 0.1); } // the torn weld seams where the thread was
+    ctx.restore(); path(vs); ctx.lineWidth = PX * 2.2; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.moveTo(0.26, -0.05); ctx.lineTo(0.26, 0.05); ctx.stroke(); // the chisel point
+    if (rub && Math.sin(t * 31) > 0) { ctx.strokeStyle = '#FFB020'; ctx.lineWidth = PX * 2; ctx.beginPath(); for (let k = 0; k < 4; k++) { const a = -0.9 + k * 0.6; ctx.moveTo(0.34, 0); ctx.lineTo(0.34 + Math.cos(a) * 0.09, Math.sin(a) * 0.09); } ctx.stroke(); }
+  }
+  function drawWhip(R) { // Mauler without its spiked shell: the core of the ball at the arm tip and a long light whip chain, a steel tip at the end
+    const a = R.flailArm, tip = a.getWorldPoint(planck.Vec2(0.4, 0)), wt = R.ball, bp = wt.body.getPosition(), dx = bp.x - tip.x, dy = bp.y - tip.y, L0 = Math.hypot(dx, dy) || 1, nx = -dy / L0, ny = dx / L0, t = performance.now() / 1000;
+    const sw = Math.min(1, (R.bladeW || 0) / 12), pts = []; for (let k = 0; k <= 16; k++) { const q = k / 16, bow = Math.sin(q * Math.PI) * 0.06 * (1 - sw * 0.6) + Math.sin(q * 9 - t * 14) * 0.012 * q; pts.push([tip.x + dx * q + nx * bow, tip.y + dy * q + ny * bow]); }
+    ctx.lineCap = 'round'; for (const [w, c] of [[0.05, INK], [0.03, '#9A9C94']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); }
+    ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4; ctx.beginPath(); for (let k = 1; k < 16; k++) { const [x, y] = pts[k]; ctx.moveTo(x - nx * 0.016, y - ny * 0.016); ctx.lineTo(x + nx * 0.016, y + ny * 0.016); } ctx.stroke(); ctx.lineCap = 'butt'; // the links
+    ctx.fillStyle = '#3A3A36'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(tip.x, tip.y, 0.06, 0, 6.29); ctx.fill(); ctx.stroke(); // the hollow core of the ball: the chain came out of it
+    ctx.strokeStyle = '#8C8F86'; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.arc(tip.x, tip.y, 0.035, 0, 5); ctx.stroke(); ctx.beginPath(); ctx.arc(tip.x, tip.y, 0.018, 1, 6); ctx.stroke();
+    onBody(wt, () => { ctx.scale(1.4, 1.4); path(wt.verts); ctx.fillStyle = '#D9DBD4'; ctx.fill(); ctx.lineWidth = PX * 1.8; ctx.strokeStyle = INK; ctx.stroke(); ctx.fillStyle = '#C0392B'; ctx.fillRect(-0.05, -0.025, 0.025, 0.05); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(-0.02, -0.01, 0.06, 0.008); });
+    const lc = (R.foCrackT || -9) - L.FLYOFF.Mauler.crackCd; if (S && S.t >= lc && S.t - lc < 0.12) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = PX * 2.5; ctx.beginPath(); for (let k = 0; k < 6; k++) { const an = k * 1.05; ctx.moveTo(bp.x + Math.cos(an) * 0.06, bp.y + Math.sin(an) * 0.06); ctx.lineTo(bp.x + Math.cos(an) * 0.14, bp.y + Math.sin(an) * 0.14); } ctx.stroke(); } // CRACK: a white flash at the tip
+  }
+  function drawStinger(R) { // Thwacker without its tail (robot frame): the torn tail socket, and the stinger that sat inside the tail root
+    const hl = R.hl, t = performance.now() / 1000;
+    ctx.fillStyle = '#4A4540'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(-hl + 0.02, 0, 0.09, 0, 6.29); ctx.fill(); ctx.stroke(); // the swivel socket
+    ctx.fillStyle = '#17120D'; path([[-hl - 0.02, -0.08], [-hl - 0.07, -0.06], [-hl - 0.05, -0.03], [-hl - 0.08, 0.0], [-hl - 0.05, 0.035], [-hl - 0.075, 0.065], [-hl - 0.02, 0.08]]); ctx.fill(); // the torn collar where the tail broke
+    const sv = [[-hl + 0.01, -0.06], [-hl - 0.2, -0.022], [-hl - 0.27, 0], [-hl - 0.2, 0.022], [-hl + 0.01, 0.06]];
+    path(sv); ctx.fillStyle = '#7A2A22'; ctx.fill(); ctx.save(); path(sv); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(-hl - 0.27, -0.05, 0.3, 0.025);
+    ctx.strokeStyle = '#2B1410'; ctx.lineWidth = PX * 2; for (const x of [-hl - 0.03, -hl - 0.08, -hl - 0.13]) { ctx.beginPath(); ctx.moveTo(x, -0.07); ctx.lineTo(x - 0.015, 0.07); ctx.stroke(); } ctx.restore(); // armour bands
+    path(sv); ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; ctx.stroke();
+    ctx.fillStyle = '#F2C94C'; path([[-hl - 0.19, -0.024], [-hl - 0.27, 0], [-hl - 0.19, 0.024]]); ctx.fill(); ctx.lineWidth = PX * 1.6; ctx.stroke(); // the amber point
+    stumpSparks(-hl - 0.03, -0.075 + 0.15 * (Math.sin(t * 3) > 0 ? 1 : 0));
+  }
+  function drawDiscForks(R) { // Vertigo (robot frame): the two forks that hold the disc's axle; one bends, then snaps; the tipped disc shows its face
+    const hl = R.hl, t = performance.now() / 1000, gone = R.foThrow ? -R.foThrow : 0;
+    if (gone) { // the tipped disc: from above you see its face, leaning towards the broken side
+      const cx = hl + 0.17, rx = 0.19, ry = 0.135, e = R.vE || 0, sp = t * (2 + 28 * e);
+      ctx.save(); ctx.translate(cx, 0); ctx.fillStyle = 'rgba(20,14,8,0.25)'; ctx.beginPath(); ctx.ellipse(0.02, gone * 0.03, rx, ry, 0, 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#C9CBC4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283 + sp, r = k % 2 ? 1 : 1.06; ctx.lineTo(Math.cos(a) * rx * r, Math.sin(a) * ry * r); } ctx.closePath(); ctx.fill(); ctx.stroke(); // the teeth round the rim
+      ctx.strokeStyle = '#6F7169'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, 0, 6.29); ctx.stroke(); // the rim's inner edge
+      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.ellipse(-0.04, -gone * 0.03, rx * 0.6, ry * 0.4, 0, 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#17120D'; for (let k = 0; k < 3; k++) { const a = sp * 0.7 + k * 2.09; ctx.beginPath(); ctx.ellipse(Math.cos(a) * rx * 0.52, Math.sin(a) * ry * 0.52, 0.034, 0.024, 0, 0, 6.29); ctx.fill(); } // the lightening holes go round
+      ctx.fillStyle = '#5B5E57'; ctx.beginPath(); ctx.ellipse(0, 0, 0.04, 0.025, 0, 0, 6.29); ctx.fill(); ctx.stroke(); bolt(0, 0);
+      if (e > 0.3) { ctx.strokeStyle = `rgba(255,255,255,${0.4 * e})`; ctx.lineWidth = PX * 2; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.82, ry * 0.82, 0, sp * 2 + k * 2.1, sp * 2 + k * 2.1 + 1); ctx.stroke(); } }
+      ctx.restore();
+    }
+    for (const sg of [-1, 1]) { const y = sg * 0.07;
+      if (sg === gone) { ctx.fillStyle = '#4A4540'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.8; path([[hl - 0.03, y - 0.022], [hl + 0.05, y - 0.022], [hl + 0.07, y - 0.005], [hl + 0.05, y + 0.006], [hl + 0.075, y + 0.022], [hl - 0.03, y + 0.022]]); ctx.fill(); ctx.stroke(); stumpSparks(hl + 0.07, y); continue; } // the snapped fork: a stub
+      ctx.fillStyle = '#4A4540'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.8; ctx.fillRect(hl - 0.03, y - 0.022, 0.22, 0.044); ctx.strokeRect(hl - 0.03, y - 0.022, 0.22, 0.044);
+      ctx.fillStyle = HAZ; ctx.fillRect(hl + 0.0, y - 0.016, 0.05, 0.032); bolt(hl + 0.16, y);
+      if (R.foCrack === 1 && sg > 0) { ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.moveTo(hl + 0.08, y - 0.022); ctx.lineTo(hl + 0.095, y); ctx.lineTo(hl + 0.085, y + 0.022); ctx.stroke(); } }
+  }
+  function drawReel(R) { // Angler (robot frame): a fishing reel on its back, its line running to the hook arm; once the spool is gone, the bare reel
+    const hl = R.hl, hw = R.hw, t = performance.now() / 1000, cx = -0.3 * hl, cy = -0.35 * hw, st = R.l4 || {}, hold = st.mode === 'hold' || st.mode === 'reach';
+    ctx.fillStyle = 'rgba(20,14,8,0.3)'; ctx.beginPath(); ctx.arc(cx + 0.02, cy + 0.02, 0.14, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#3A3A36'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.arc(cx, cy, 0.135, 0, 6.29); ctx.fill(); ctx.stroke(); // the reel seat
+    if (!R.fo.off) {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(hold ? t * 12 : 0); if (R.foCrack) ctx.translate(Math.sin(t * 40) * 0.006, 0);
+      ctx.fillStyle = '#C9A227'; ctx.beginPath(); ctx.arc(0, 0, 0.11, 0, 6.29); ctx.fill(); ctx.stroke(); // the wound line
+      ctx.strokeStyle = '#8E6B12'; ctx.lineWidth = PX * 1.2; for (const r of [0.085, 0.065, 0.045]) { ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.stroke(); }
+      ctx.fillStyle = '#8C8F86'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.8; ctx.beginPath(); ctx.arc(0, 0, 0.03, 0, 6.29); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = 0.022; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0.1, 0.07); ctx.stroke(); ctx.strokeStyle = '#B9BBB4'; ctx.lineWidth = 0.012; ctx.stroke(); ctx.lineCap = 'butt'; // the crank handle
+      ctx.fillStyle = '#D8402F'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4; ctx.beginPath(); ctx.arc(0.1, 0.07, 0.022, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.restore();
+      const bx = (st.base || [0.18 * hl])[0]; ctx.strokeStyle = 'rgba(250,240,200,0.9)'; ctx.lineWidth = PX * 1.3; ctx.beginPath(); ctx.moveTo(cx + 0.02, cy - 0.11); ctx.quadraticCurveTo(cx + 0.2, -hw * 0.95 + (R.foCrack ? Math.sin(t * 9) * 0.04 : 0), bx, -hw - 0.03); ctx.stroke(); // the fishing line to the hook arm
+    } else { // the spool is gone: a gold drive gear turning freely and a broken ratchet pawl
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 7); ctx.fillStyle = '#C9A227'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath(); for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283, r = k % 2 ? 0.08 : 0.065; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#17120D'; for (let k = 0; k < 4; k++) { const a = k * 1.571; ctx.beginPath(); ctx.arc(Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0.011, 0, 6.29); ctx.fill(); } ctx.fillStyle = '#8C8F86'; ctx.beginPath(); ctx.arc(0, 0, 0.02, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = '#8C8F86'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; path([[cx + 0.09, cy - 0.1], [cx + 0.13, cy - 0.09], [cx + 0.1, cy - 0.04], [cx + 0.115, cy - 0.01], [cx + 0.085, cy - 0.03]]); ctx.fill(); ctx.stroke(); // the broken pawl, bent off its tooth
+      stumpSparks(cx + 0.1, cy - 0.04);
+      ctx.strokeStyle = 'rgba(250,240,200,0.85)'; ctx.lineWidth = PX * 1.3; ctx.beginPath(); ctx.moveTo(-hl * 0.05, -hw - 0.03); ctx.quadraticCurveTo(-hl * 0.15, -hw * 0.6 + Math.sin(t * 5) * 0.03, cx + 0.12, cy + 0.12); ctx.stroke(); // the loose line end
+    }
+  }
+  function drawTimingGears(R) { // Pincher (robot frame): two meshing gears on its nose that make the arms close together; one shatters
+    const hl = R.hl, t = performance.now() / 1000, cl = R.claps || [], ang = cl[0] && cl[0].joint ? cl[0].joint.getJointAngle() : 0, gone = R.foSlap ? R.foGearSide : 0;
+    ctx.fillStyle = '#2B2620'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; rr(hl - 0.22, -0.2, 0.2, 0.4, 0.03); ctx.fill(); ctx.stroke(); // the gear plate
+    for (const sg of [-1, 1]) { const cy = sg * 0.095, cx = hl - 0.12;
+      if (sg === gone) { ctx.fillStyle = '#17120D'; ctx.beginPath(); for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, r = 0.088 + ((k * 37) % 5) * 0.006; ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#F08A2B'; ctx.lineWidth = PX * 2.4; ctx.stroke(); ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; /* (T71c: bolder: a scorched hole where the gear was, hot at the edge) */ ctx.fillStyle = '#8C8F86'; ctx.beginPath(); ctx.arc(cx, cy, 0.022, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#C9A227'; for (let k = 0; k < 3; k++) { const a = k * 2.3 + 0.5; path([[cx + Math.cos(a) * 0.035, cy + Math.sin(a) * 0.035], [cx + Math.cos(a + 0.25) * 0.075, cy + Math.sin(a + 0.25) * 0.075], [cx + Math.cos(a + 0.5) * 0.05, cy + Math.sin(a + 0.5) * 0.05]]); ctx.fill(); ctx.stroke(); } stumpSparks(cx, cy); continue; } // the shattered gear: the bare axle, a few broken teeth
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate((gone ? t * 2 * sg : ang * 3 * sg) + (sg > 0 ? 0.157 : 0)); ctx.fillStyle = '#C9A227'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath();
+      for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283, r = k % 2 ? 0.093 : 0.075; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#8E6B12'; ctx.fillRect(-0.06, -0.008, 0.12, 0.016); ctx.fillStyle = '#5B5E57'; ctx.beginPath(); ctx.arc(0, 0, 0.022, 0, 6.29); ctx.fill(); ctx.stroke();
+      if (R.foCrack === 1 && sg < 0) { ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.moveTo(0.02, 0.02); ctx.lineTo(0.05, 0.035); ctx.lineTo(0.07, 0.07); ctx.stroke(); }
+      ctx.restore(); }
+  }
+  // ---- T71c (batch C): what the last six show without their piece (robot frame unless said) ----
+  function drawYoyoDrum(R, t) { // Yoyo, its winch cover gone (spool frame): the bare drum, the cable off it in slack loops, the snapped brake band
+    ctx.fillStyle = '#17120D'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.arc(0, 0, 0.155, 0, 6.29); ctx.fill(); ctx.stroke(); // the open bay
+    ctx.fillStyle = '#8C8F86'; ctx.beginPath(); ctx.arc(0, 0, 0.12, 0, 6.29); ctx.fill(); ctx.stroke(); // drum flange
+    ctx.fillStyle = '#C9A26A'; ctx.beginPath(); ctx.arc(0, 0, 0.085, 0, 6.29); ctx.fill(); ctx.stroke(); // the last of the cable on the drum
+    ctx.strokeStyle = '#8E6B3A'; ctx.lineWidth = PX * 1.1; for (const r of [0.07, 0.055, 0.04]) { ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.stroke(); }
+    ctx.save(); ctx.rotate(t * 1.3); ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; ctx.lineTo(Math.cos(a) * 0.03, Math.sin(a) * 0.03); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); // hex axle, turning freely
+    ctx.lineCap = 'round'; for (const [w, c] of [[PX * 4.4, INK], [PX * 2.6, '#E0C58E']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(0.06, 0.06); // slack loops of cable spilling off the drum, out over the hull
+      ctx.bezierCurveTo(0.2, 0.18, 0.3, 0.02, 0.2, -0.05); ctx.bezierCurveTo(0.12, -0.12, 0.26, -0.24, 0.34, -0.14); ctx.bezierCurveTo(0.42, -0.04, 0.3, 0.1, 0.42, 0.16); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-0.06, 0.07); ctx.bezierCurveTo(-0.16, 0.2, -0.28, 0.12, -0.22, 0.02); ctx.bezierCurveTo(-0.17, -0.06, -0.3, -0.12, -0.25, -0.2); ctx.stroke(); }
+    ctx.strokeStyle = INK; ctx.lineWidth = PX * 4.5; ctx.beginPath(); ctx.arc(0, 0, 0.138, 0.5, 4.4); ctx.stroke(); ctx.strokeStyle = '#B23A2B'; ctx.lineWidth = PX * 2.6; ctx.stroke(); // the snapped brake band, red
+    const ex = Math.cos(4.4) * 0.138, ey = Math.sin(4.4) * 0.138; ctx.lineCap = 'butt'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + 0.03, ey - 0.05); ctx.lineTo(ex + 0.05, ey - 0.03); ctx.stroke(); // its torn end, sprung out
+    for (const a of [0.3, 2.2, 4.0]) bolt(Math.cos(a) * 0.15, Math.sin(a) * 0.15);
+  }
+  function drawYoyoLid(r, tilt) { // the round cover over the winch (spool frame); tilt: it rattles loose, one edge lifting
+    ctx.save(); if (tilt) { ctx.translate(0.015, -0.012); ctx.rotate(0.25); }
+    ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(-r * 0.3, -r * 0.3, r * 0.45, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#C9A26A'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, r * 0.66, 0, 6.29); ctx.stroke();
+    for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + 0.4; bolt(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82); }
+    if (tilt) { ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.moveTo(r * 0.2, -r); ctx.lineTo(r * 0.35, -r * 0.5); ctx.lineTo(r * 0.2, -r * 0.2); ctx.stroke(); }
+    ctx.restore();
+  }
+  function drawBolaBay(R, t) { // Gaucho, its turret knocked off (launcher frame): the toothed turret ring, the open magazine of spare bolas, the torn feed spring
+    ctx.fillStyle = '#17120D'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; ctx.beginPath(); ctx.arc(0, 0, 0.15, 0, 6.29); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#C9A227'; ctx.lineWidth = PX * 1.4; ctx.beginPath(); for (let k = 0; k < 28; k++) { const a = k / 28 * 6.283, r = k % 2 ? 0.15 : 0.13; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath();
+    ctx.arc(0, 0, 0.11, 0, 6.29, true); ctx.fill('evenodd'); ctx.stroke(); // the gold turret ring gear
+    for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283 + 0.5, cx = Math.cos(a) * 0.055, cy = Math.sin(a) * 0.055, pa = a + 1.57; // three spare bolas lying in the magazine: two balls and a cord each
+      const p0 = [cx + Math.cos(pa) * 0.04, cy + Math.sin(pa) * 0.04], p1 = [cx - Math.cos(pa) * 0.04, cy - Math.sin(pa) * 0.04];
+      ctx.strokeStyle = '#C9A26A'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.quadraticCurveTo(cx * 0.4, cy * 0.4, p1[0], p1[1]); ctx.stroke();
+      for (const q of [p0, p1]) { ctx.fillStyle = '#6F7169'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4; ctx.beginPath(); ctx.arc(q[0], q[1], 0.022, 0, 6.29); ctx.fill(); ctx.stroke(); } }
+    ctx.strokeStyle = INK; ctx.lineWidth = PX * 3.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-0.13, 0.02); for (let k = 1; k <= 6; k++) ctx.lineTo(-0.13 - k * 0.025, 0.02 + (k % 2 ? 0.035 : -0.01)); ctx.stroke(); // the torn feed spring sticks out
+    ctx.strokeStyle = '#B9BBB4'; ctx.lineWidth = PX * 1.8; ctx.stroke(); ctx.lineCap = 'butt';
+    if (Math.sin(t * 9) > 0.4) stumpSparks(0.13, -0.06);
+  }
+  function drawBareDrum(R, wx, t) { // Slingshot, its bungee snapped (robot frame): the drum wound with plain steel cable, torn red rubber ends flapping, the winch gear
+    const hw = R.hw; ctx.fillStyle = '#4A4540'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.4; rr(wx - 0.11, -hw * 0.62, 0.22, hw * 1.24, 0.04); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#D9DBD4'; ctx.lineWidth = PX * 1.6; for (let y = -hw * 0.55; y < hw * 0.55; y += 0.028) { ctx.beginPath(); ctx.moveTo(wx - 0.09, y); ctx.lineTo(wx + 0.09, y + 0.012); ctx.stroke(); } // steel cable wound on it
+    ctx.save(); ctx.translate(wx + 0.13, -hw * 0.45); ctx.rotate(t * 2); ctx.fillStyle = '#C9A227'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4; ctx.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, r = k % 2 ? 0.055 : 0.042; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#5B5E57'; ctx.beginPath(); ctx.arc(0, 0, 0.015, 0, 6.29); ctx.fill(); ctx.restore(); // the winch gear
+    ctx.lineCap = 'round'; for (const sg of [-1, 1]) { const y0 = sg * hw * 0.62, f = Math.sin(t * 11 + sg) * 0.05; // torn bungee ends hanging off the drum
+      for (const [w, c] of [[PX * 7, INK], [PX * 5, '#D24B3A']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(wx - 0.02, y0); ctx.quadraticCurveTo(wx - 0.12 + f, y0 + sg * 0.1, wx - 0.2 + f * 1.5, y0 + sg * 0.06); ctx.stroke(); }
+      ctx.fillStyle = '#7A231B'; for (const dy of [-0.015, 0, 0.015]) { ctx.beginPath(); ctx.arc(wx - 0.2 + f * 1.5, y0 + sg * 0.06 + dy, 0.006, 0, 6.29); ctx.fill(); } } // frayed strands
+    ctx.lineCap = 'butt';
+  }
+  function drawBareHub(R, t) { // Orbiter, its rotor lock gone (rotor frame): broken lock teeth round a copper slip ring, brushes, sparks
+    ctx.save(); ctx.scale(1.55, 1.55); try { drawBareHub0(R, t); } finally { ctx.restore(); }
+  }
+  function drawBareHub0(R, t) {
+    ctx.fillStyle = '#17120D'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, 0.12, 0, 6.29); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#6F7169'; ctx.lineWidth = PX * 1.4; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, br = k % 3 === 1; ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0.085, -0.02); ctx.lineTo(br ? 0.1 : 0.125, -0.02); ctx.lineTo(br ? 0.105 : 0.125, br ? 0.0 : 0.02); ctx.lineTo(0.085, 0.02); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); } // the lock teeth, some sheared
+    ctx.strokeStyle = '#B87333'; ctx.lineWidth = PX * 4; ctx.beginPath(); ctx.arc(0, 0, 0.06, 0, 6.29); ctx.stroke(); ctx.strokeStyle = '#E0903F'; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.arc(0, 0, 0.045, 0, 6.29); ctx.stroke(); // copper slip rings
+    ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4; ctx.beginPath(); ctx.arc(0, 0, 0.022, 0, 6.29); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = HAZ; ctx.fillRect(-0.012, -0.11, 0.024, 0.03); ctx.strokeRect(-0.012, -0.11, 0.024, 0.03); // a torn stub of the cap's hazard stripe
+    if (Math.sin(t * 23) > 0) { ctx.strokeStyle = '#BFE6FF'; ctx.lineWidth = PX * 1.8; ctx.beginPath(); for (let k = 0; k < 4; k++) { const a = t * 5 + k * 1.6; ctx.moveTo(Math.cos(a) * 0.06, Math.sin(a) * 0.06); ctx.lineTo(Math.cos(a + 0.2) * 0.1, Math.sin(a + 0.2) * 0.1); } ctx.stroke(); } // arcs off the slip ring
+  }
+  function drawTanks(tilt) { // Rotisserie's twin fuel tanks (tank frame)
+    ctx.save(); if (tilt) { ctx.translate(-0.03, 0.02); ctx.rotate(-0.14); }
+    ctx.fillStyle = '#B8423A'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; for (const y of [-0.11, 0.11]) { rr(-0.14, y - 0.075, 0.28, 0.15, 0.07); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-0.1, y - 0.06, 0.2, 0.025); ctx.fillStyle = '#B8423A'; }
+    if (tilt) { ctx.fillStyle = HAZ; ctx.fillRect(-0.03, -0.2, 0.06, 0.16); ctx.strokeRect(-0.03, -0.2, 0.06, 0.16); ctx.save(); ctx.translate(0.0, 0.1); ctx.rotate(0.6); ctx.fillRect(-0.03, 0, 0.06, 0.14); ctx.strokeRect(-0.03, 0, 0.06, 0.14); ctx.restore(); } // the strap has snapped: one end hangs off
+    else { ctx.fillStyle = HAZ; ctx.fillRect(-0.03, -0.2, 0.06, 0.4); }
+    ctx.restore();
+  }
+  function drawTankCradle(R, t) { // Rotisserie without its tanks (tank frame): the empty cradle, torn straps, the fuel pump, the torn fuel line to the tail with its flame
+    ctx.fillStyle = '#17120D'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; for (const y of [-0.11, 0.11]) { rr(-0.15, y - 0.08, 0.3, 0.16, 0.08); ctx.fill(); ctx.stroke(); } // two dark troughs where the tanks sat
+    ctx.strokeStyle = '#6F7169'; ctx.lineWidth = PX * 2.4; for (const y of [-0.11, 0.11]) for (const x of [-0.08, 0.08]) { ctx.beginPath(); ctx.arc(x, y, 0.07, 0.4, 2.7); ctx.stroke(); } // cradle hoops
+    ctx.fillStyle = HAZ; for (const [x, y, a] of [[0, -0.21, 0.3], [0, 0.21, -0.5]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillRect(-0.03, -0.035, 0.06, 0.07); ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4; ctx.strokeRect(-0.03, -0.035, 0.06, 0.07); ctx.restore(); } // torn strap ends
+    ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.8; ctx.fillRect(0.1, -0.05, 0.09, 0.1); ctx.strokeRect(0.1, -0.05, 0.09, 0.1); bolt(0.145, 0); // the fuel pump
+    const tx = -(0.45 * R.hl) - 0.12; ctx.lineCap = 'round'; for (const [w, c] of [[PX * 6, INK], [PX * 4, '#3A3A36']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(0.1, 0); ctx.bezierCurveTo(0.02, 0.06, -0.12, -0.05, tx, Math.sin(t * 7) * 0.02); ctx.stroke(); } ctx.lineCap = 'butt'; // the torn fuel line, out past the tail
+    const fl = 0.05 + 0.02 * Math.sin(t * 31); ctx.fillStyle = 'rgba(255,170,40,0.9)'; ctx.beginPath(); ctx.ellipse(tx - 0.03, 0, fl, fl * 0.6, 0, 0, 6.29); ctx.fill(); ctx.fillStyle = 'rgba(255,240,150,0.95)'; ctx.beginPath(); ctx.ellipse(tx - 0.02, 0, fl * 0.45, fl * 0.3, 0, 0, 6.29); ctx.fill(); // its little flame
+  }
+  function drawArmStump(R, t) { // Trebuchet, its throwing arm snapped (robot frame, at the pivot): the jagged stump, the pivot boss, the bare gas ram that drove it
+    ctx.save(); ctx.scale(1.35, 1.35); try { drawArmStump0(R, t); } finally { ctx.restore(); }
+  }
+  function drawArmStump0(R, t) {
+    const ax = -0.45 * R.hl, ay = 0.2 * R.hw, px = 0, ang = -0.5, sx = Math.cos(ang) * 0.17, sy = Math.sin(ang) * 0.17;
+    ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.save(); ctx.translate(ax, ay); ctx.rotate(Math.atan2(sy * 0.4 - ay, px + sx * 0.4 - ax)); const L0 = Math.hypot(sy * 0.4 - ay, px + sx * 0.4 - ax);
+    rr(-0.04, -0.035, L0 * 0.6, 0.07, 0.02); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#D9DBD4'; ctx.fillRect(L0 * 0.56 - 0.04, -0.014, L0 * 0.44, 0.028); ctx.strokeRect(L0 * 0.56 - 0.04, -0.014, L0 * 0.44, 0.028); ctx.restore(); // the gas ram: cylinder and chrome rod
+    ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 0.075; ctx.beginPath(); ctx.moveTo(-0.08 * Math.cos(ang), -0.08 * Math.sin(ang)); ctx.lineTo(sx, sy); ctx.stroke(); ctx.strokeStyle = '#C9A227'; ctx.lineWidth = 0.048; ctx.stroke(); ctx.lineCap = 'butt'; // the stump of the arm
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang); ctx.fillStyle = '#F08A2B'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; path([[-0.01, -0.03], [0.02, -0.02], [0.012, -0.005], [0.035, 0.004], [0.015, 0.012], [0.025, 0.03], [-0.01, 0.03]]); ctx.fill(); ctx.stroke(); ctx.restore(); // the jagged break, still hot
+    ctx.fillStyle = '#4A4540'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, 0.065, 0, 6.29); ctx.fill(); ctx.stroke(); bolt(0, 0); // the pivot boss
+    if (Math.sin(t * 13) > 0.3) stumpSparks(sx + 0.02, sy);
+    if (Math.sin(t * 3) > 0.6) { ctx.fillStyle = 'rgba(230,240,255,0.5)'; ctx.beginPath(); ctx.arc(ax - 0.06, ay, 0.04 + 0.02 * Math.sin(t * 9), 0, 6.29); ctx.fill(); } // the ram hisses
+  }
+  function drawFuelFires(R) { // Rotisserie's trail of burning fuel on the floor (world frame)
+    const t = performance.now() / 1000;
+    for (const f of R.foFires || []) { const k = Math.min(1, f.life / 1.0);
+      ctx.fillStyle = `rgba(40,22,10,${0.55 * k})`; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * 0.8, f.x * 5, 0, 6.29); ctx.fill(); // the scorched puddle
+      for (let n = 0; n < 3; n++) { const a = t * 3 + n * 2.1 + f.x * 7, r = f.r * 0.45, fl = f.r * (0.45 + 0.2 * Math.sin(t * 19 + n * 3)) * k;
+        ctx.fillStyle = `rgba(255,${120 + 60 * n},40,${0.75 * k})`; ctx.beginPath(); ctx.ellipse(f.x + Math.cos(a) * r * 0.5, f.y + Math.sin(a) * r * 0.5, fl, fl * 0.7, a, 0, 6.29); ctx.fill(); }
+      ctx.fillStyle = `rgba(255,240,160,${0.8 * k})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 0.22 * k, 0, 6.29); ctx.fill(); }
+  }
+  function drawFoRobot(R, i) {
+    if (R.spec.weapon === 'smith' && R.fo) { if (!R.fo.off) drawHood(R, R.foTilt); else if (R.foForge) drawForge(R, R.foHeat || 0, R.foPause > 0); }   // T69
+    const fk = R.fo.key; // T71a: batch A
+    if (fk === 'Tarantula') for (const s of R.slots) if (!s.wheel || !s.wheel.attached) { // T71a: bolder: the torn stump sticks out over the side plate, glowing hot at the break, big sparks
+      const hx = s.lp[0] * 0.8, y0 = s.side * (R.hw - 0.06), ex = hx + 0.03, ey = s.side * (R.hw + 0.17), t = performance.now() / 1000;
+      ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.moveTo(hx, y0); ctx.lineTo(ex, ey); ctx.stroke(); ctx.strokeStyle = '#6F7169'; ctx.lineWidth = 0.05; ctx.stroke(); ctx.lineCap = 'butt';
+      ctx.fillStyle = '#F08A2B'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; path([[ex - 0.05, ey - s.side * 0.01], [ex - 0.03, ey + s.side * 0.035], [ex - 0.005, ey + s.side * 0.012], [ex + 0.02, ey + s.side * 0.045], [ex + 0.05, ey - s.side * 0.01]]); ctx.fill(); ctx.stroke(); // the hot torn end
+      ctx.strokeStyle = '#FFE14D'; ctx.lineWidth = PX * 2.6; ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = (s.side > 0 ? 0.2 : 3.34) + k * 0.55 + Math.sin(t * 13 + k) * 0.2, r = 0.11 + 0.04 * Math.sin(t * 17 + k * 2); ctx.moveTo(ex + Math.cos(a) * 0.05, ey + s.side * 0.03 + Math.sin(a) * 0.05); ctx.lineTo(ex + Math.cos(a) * r, ey + s.side * 0.03 + Math.sin(a) * r); } ctx.stroke();
+      ctx.fillStyle = 'rgba(255,225,77,0.35)'; ctx.beginPath(); ctx.arc(ex, ey + s.side * 0.03, 0.08, 0, 6.29); ctx.fill(); }
+    if (fk === 'Forklift') { if (R.foFlick) drawEngine(R); else { ctx.save(); ctx.translate(-R.hl + 0.02, 0); if (R.foTilt) { ctx.translate(-0.02, 0.03); ctx.rotate(-0.12); } drawWeightBlock(R.hw * 0.85, true); ctx.restore(); } }
+    if (fk === 'Snapjaw') { if (R.foLeak) drawLeakyRam(R); else drawRamCover(R, R.foTilt); }
+    if (fk === 'Mincer' && R.foSpindle) drawSpindle(R);
+    if (fk === 'Thwacker' && R.foSting) drawStinger(R);   // T71b: batch B
+    if (fk === 'Vertigo') drawDiscForks(R);
+    if (fk === 'Angler') drawReel(R);
+    if (fk === 'Pincher') drawTimingGears(R);
+    if (fk === 'Thwacker' && R.foRoot && !R.foSting) { ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2.4; ctx.beginPath(); ctx.moveTo(-R.hl + 0.01, -0.06); ctx.lineTo(-R.hl - 0.03, -0.02); ctx.lineTo(-R.hl + 0.0, 0.01); ctx.lineTo(-R.hl - 0.035, 0.05); ctx.stroke(); stumpSparks(-R.hl - 0.02, 0); }   // the cracked tail root
+
+    if (R.spec.weapon === 'harpoon' && R.foCrack) {
+      const hl = R.hl, n = 9, jag = k => (((k * 37) % 7) / 7 - 0.5) * 0.035, w0 = R.foCrack > 1 ? 0.11 : 0.008;
+      ctx.fillStyle = '#17120D'; ctx.beginPath();
+      for (let k = 0; k <= n; k++) { const x = -hl * 0.92 + k / n * hl * 1.84; ctx.lineTo(x, -w0 + jag(k)); }
+      for (let k = n; k >= 0; k--) { const x = -hl * 0.92 + k / n * hl * 1.84; ctx.lineTo(x, w0 + jag(k + 3)); }
+      ctx.closePath(); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.stroke();
+      if (R.foCrack > 1) { // the winch drum and the rope, in the gap
+        const dx = -0.4 * hl; ctx.fillStyle = '#4A4540'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.fillRect(dx - 0.08, -0.1, 0.16, 0.2); ctx.strokeRect(dx - 0.08, -0.1, 0.16, 0.2); ctx.fillStyle = '#8C8F86'; ctx.fillRect(dx - 0.1, -0.11, 0.025, 0.22); ctx.fillRect(dx + 0.075, -0.11, 0.025, 0.22); // the winch drum between its two cheeks
+        ctx.strokeStyle = '#C9915A'; ctx.lineWidth = PX * 2; for (let k = 0; k < 6; k++) { const x = dx - 0.065 + k * 0.026; ctx.beginPath(); ctx.moveTo(x, -0.095); ctx.lineTo(x + 0.01, 0.095); ctx.stroke(); } // rope coiled on it
+        ctx.strokeStyle = INK; ctx.lineWidth = PX * 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(dx + 0.1, 0); ctx.quadraticCurveTo(dx + 0.2, 0.03, 0, 0); ctx.stroke(); ctx.strokeStyle = '#B9824A'; ctx.lineWidth = PX * 3; ctx.stroke(); ctx.lineCap = 'butt';
+      }
+    }
+  }
   function drawMech(R, i) {
-    if (R.shell && R.shell.attached) drawShell(R.shell, R, i);
+    if (R.shell && R.shell.attached) { if (R.shell.bare) drawFlywheel(R.shell, R); else drawShell(R.shell, R, i); }   // (T68: without its shell, Gyro is a bare flywheel)
     if (R.sweep && R.sweep.attached) {
       const pv = R.body.getWorldPoint(planck.Vec2(R.hl + 0.04, 0)), w = Math.abs(R.sweep.body.getAngularVelocity() - R.body.getAngularVelocity());
       if (w > 6) { const a = R.sweep.body.getAngle(); ctx.fillStyle = 'rgba(220,222,215,0.25)'; ctx.beginPath(); ctx.moveTo(pv.x, pv.y); ctx.arc(pv.x, pv.y, 0.64, a - Math.sign(R.armSide) * 0.6, a, R.armSide < 0); ctx.closePath(); ctx.fill(); }
@@ -958,7 +1525,7 @@
       const bp = q.body.getPosition(), cp = R.body.getWorldPoint(planck.Vec2(R.hl - 0.04, q.mount[1])); ctx.strokeStyle = INK; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(bp.x, bp.y); ctx.stroke();
       drawBuzz(q, { buzzW: q.spin, buzzMax: R.buzzMax, buzzR: 0.12 });
     }
-    if (R.tails) {
+    if (R.tails && !R.foSting) {   // (T71b: a dropped tail: only the stinger, drawn with the robot)
       ctx.strokeStyle = '#4A4540'; ctx.lineWidth = 0.035; ctx.lineCap = 'round'; ctx.beginPath(); const r0 = R.body.getWorldPoint(planck.Vec2(-R.hl - 0.02, 0)); ctx.moveTo(r0.x, r0.y);
       for (const q of R.tails) { if (!q.attached) break; const c = q.body.getPosition(); ctx.lineTo(c.x, c.y); } ctx.stroke(); ctx.lineCap = 'butt';
       for (const q of R.tails) if (q.attached) onBody(q, () => { drawPart(q, q.label === 'Tail mace' ? '#5B5E57' : '#8C8F86', R, decorate(q, R, 0)); if (q.label === 'Tail mace') { ctx.fillStyle = '#D9DBD4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.2; for (const [x, y, dx, dy] of [[-0.03, -0.08, 0, -0.06], [-0.03, 0.08, 0, 0.06], [-0.13, 0, -0.06, 0], [0.04, -0.05, 0.04, -0.04], [0.04, 0.05, 0.04, 0.04]]) { ctx.beginPath(); ctx.moveTo(x - 0.02, y); ctx.lineTo(x + dx, y + dy); ctx.lineTo(x + 0.02, y); ctx.closePath(); ctx.fill(); ctx.stroke(); } } });
@@ -967,23 +1534,28 @@
       const a1 = R.body.getWorldPoint(planck.Vec2(R.hl - 0.05, 0)), a2 = R.ramHead.body.getPosition(); ctx.strokeStyle = '#4A4540'; ctx.lineWidth = 0.09; ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke(); ctx.strokeStyle = '#B9BBB4'; ctx.lineWidth = 0.04; ctx.stroke();
       onBody(R.ramHead, () => { drawPart(R.ramHead, '#6F7369', R, decorate(R.ramHead, R, 0)); ctx.fillStyle = '#D9DBD4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.2; for (const y of [-0.1, 0, 0.1]) { ctx.beginPath(); ctx.moveTo(0.12, y - 0.03); ctx.lineTo(0.2, y); ctx.lineTo(0.12, y + 0.03); ctx.closePath(); ctx.fill(); ctx.stroke(); } });
     }
-    if (R.spec.weapon === 'vdisc' && R.tool && R.tool.attached) { // motion stripes on the spinning disc
+    if (R.spec.weapon === 'vdisc' && R.tool && R.tool.attached && !R.foThrow) { // motion stripes on the spinning disc (T71b: a tipped disc shows its face instead)
       const e = R.vE || 0; if (e > 0.15) { ctx.save(); const p0 = R.body.getPosition(); ctx.translate(p0.x, p0.y); ctx.rotate(R.body.getAngle()); ctx.strokeStyle = `rgba(60,55,50,${0.3 + 0.5 * e})`; ctx.lineWidth = PX * 2; const ph = (performance.now() / (60 - 40 * e)) % 1; for (let k = 0; k < 4; k++) { const x = R.hl + 0.01 + ((k / 4 + ph) % 1) * 0.32; ctx.beginPath(); ctx.moveTo(x, -0.035); ctx.lineTo(x + 0.03, 0.035); ctx.stroke(); } ctx.restore(); }
     }
     if (R.carry) { const p0 = R.carry.robot.body.getPosition(); ctx.strokeStyle = 'rgba(232,197,71,0.8)'; ctx.lineWidth = PX * 3; ctx.setLineDash([PX * 6, PX * 4]); ctx.beginPath(); ctx.arc(p0.x, p0.y, R.carry.robot.hl + 0.12, 0, 6.29); ctx.stroke(); ctx.setLineDash([]); }
     if (R.claps) for (const q of R.claps) if (q.attached) onBody(q, () => { drawPart(q, '#8C8F86', R, decorate(q, R, 0)); ctx.fillStyle = HAZ; ctx.fillRect(0.38, -0.05, 0.1, 0.1); ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4; ctx.strokeRect(0.38, -0.05, 0.1, 0.1); bolt(0, 0); });
   }
+  // T72: a lopsided spinner bar (Buzzkill's half bar) throws the robot about along its long arm: drawn a few cm off, the way the arm points
+  function lopShake(R) { const q = R.blade; if (!R.foLop || !q || !q.attached || !R.alive) return null; const w = Math.min(1, (R.bladeW || 0) / (R.bladeMax || 1)); if (w < 0.15) return null;
+    const a = q.body.getAngle(), k = 0.035 * w; return [Math.cos(a) * k, Math.sin(a) * k]; }
   function drawBlade(part, R) {
     const b = part.body, p = b.getPosition(), a = b.getAngle(), w = R ? R.bladeW / R.bladeMax : 0;
     ctx.save(); ctx.translate(p.x, p.y);
     // each arm's reach and where its tip points (a bent arm is shorter and trails): a bent bar sweeps two circles, not one
     const arm = sg => { let r = 0, an = sg > 0 ? 0 : Math.PI; for (const q of part.outline) if (q[0] * sg > 0) { const d = Math.hypot(q[0], q[1]); if (d > r) { r = d; an = Math.atan2(q[1], q[0]); } } return [r || 0.5, an]; };
-    const [rA, aA] = arm(1), [rB, aB] = arm(-1), bent = Math.abs(rA - rB) > 0.006 || (part.kinkSum || 0) > 0.08;
+    const [rA, aA] = arm(1), [rB, aB] = arm(-1), lop = !!part.lop, bent = !lop && (Math.abs(rA - rB) > 0.006 || (part.kinkSum || 0) > 0.08);
     if (w > 0.2) {
       const R0 = Math.max(rA, rB) + 0.01, off = bent ? (rA - rB) * 0.5 : 0; // the out-of-balance bar throws its swept disc off centre
       ctx.fillStyle = `rgba(200,202,196,${0.12 + w * 0.18})`; ctx.beginPath(); ctx.arc(Math.cos(a) * off, Math.sin(a) * off, R0, 0, 6.29); ctx.fill();
       ctx.strokeStyle = `rgba(255,255,255,${w * 0.5})`; ctx.lineWidth = PX * 2;
       for (const [rr, aa] of [[rA, aA], [rB, aB]]) { ctx.beginPath(); ctx.arc(0, 0, rr - 0.02, a + aa, a + aa + 0.9); ctx.stroke(); }
+      if (lop) { ctx.strokeStyle = `rgba(232,197,71,${0.35 + w * 0.4})`; ctx.lineWidth = PX * 2.2; ctx.setLineDash([PX * 6, PX * 5]); ctx.beginPath(); ctx.arc(0, 0, Math.min(rA, rB), 0, 6.29); ctx.stroke(); ctx.setLineDash([]); // T72: the stub's small track
+        ctx.strokeStyle = `rgba(232,197,71,${0.5 + w * 0.4})`; ctx.lineWidth = PX * 3; for (const o of [0.25, 0.55]) { ctx.beginPath(); ctx.arc(0, 0, Math.max(rA, rB) + 0.03 + o * 0.04, a + aA - 0.5 - o, a + aA - o * 0.4); ctx.stroke(); } } // wobble marks behind the long end
       if (bent) { const rs = Math.min(rA, rB) - 0.02; ctx.strokeStyle = `rgba(232,197,71,${0.35 + w * 0.4})`; ctx.lineWidth = PX * 2.2; ctx.setLineDash([PX * 6, PX * 5]); ctx.beginPath(); ctx.arc(0, 0, rs, 0, 6.29); ctx.stroke(); ctx.setLineDash([]); } // the bent arm's shorter track
     }
     ctx.rotate(a);
@@ -992,11 +1564,109 @@
     ctx.beginPath(); ctx.arc(0, 0, 0.05, 0, 6.29); ctx.fillStyle = '#5B5E57'; ctx.fill(); ctx.lineWidth = PX * 2; ctx.strokeStyle = INK; ctx.stroke();
     ctx.restore();
   }
+  // T67 (parts that fly off, next-gen test): the breakaway pieces on the floor, each in its robot's look
+  function drawFoPiece(d) {
+    if (d.foShape === 'ball') { drawBall(d); return; }   // T71a: Wrecker's flail ball rolling free
+    if (d.foShape === 'tailseg') { // T71b: Thwacker's dropped tail, segment by segment, thrashing for a while
+      const R0 = d.foOf, th = R0 && S && R0.foThrash && S.t < R0.foThrash;
+      onBody(d, () => { drawPart(d, d.label === 'Tail mace' ? '#5B5E57' : '#8C8F86', d.robot, null);
+        if (d.label === 'Tail mace') { ctx.fillStyle = '#D9DBD4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.2; for (const [x, y, dx, dy] of [[-0.03, -0.08, 0, -0.06], [-0.03, 0.08, 0, 0.06], [-0.13, 0, -0.06, 0], [0.04, -0.05, 0.04, -0.04], [0.04, 0.05, 0.04, 0.04]]) { ctx.beginPath(); ctx.moveTo(x - 0.02, y); ctx.lineTo(x + dx, y + dy); ctx.lineTo(x + 0.02, y); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
+        else if (d.label === 'Tail root') { ctx.fillStyle = '#17120D'; path([[0.15, -0.03], [0.17, -0.01], [0.155, 0.0], [0.175, 0.015], [0.15, 0.03]]); ctx.fill(); }
+        if (th) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = PX * 2; for (const sg of [-1, 1]) { ctx.beginPath(); ctx.arc(0, 0, 0.12, sg * 1.2 - 0.4, sg * 1.2 + 0.4); ctx.stroke(); } } });
+      return; }
+    if (d.foShape === 'disc') { drawBuzz(d, { buzzW: d.body.getAngularVelocity(), buzzMax: 100, buzzR: 0.12 }); return; }   // T71a: Mincer's loose grinder, still spinning
+    const p = d.body.getPosition(), a = d.body.getAngle(), vs = d.verts, xs = vs.map(v => v[0]), ys = vs.map(v => v[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    ctx.save(); ctx.translate(p.x + 0.035, p.y + 0.035); ctx.rotate(a); ctx.fillStyle = 'rgba(20,14,8,0.25)'; path(vs); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(a);
+    if (d.foShape === 'brick') { // a small rust-red brick with two holes
+      path(vs); ctx.fillStyle = '#C4521E'; ctx.fill(); ctx.lineWidth = PX * 2; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = '#8E3A14'; for (const x of [-0.22, 0.22]) { ctx.beginPath(); ctx.arc(x * (x1 - x0), 0, Math.min(0.018, (y1 - y0) * 0.22), 0, 6.29); ctx.fill(); }
+      ctx.fillStyle = 'rgba(255,230,200,0.18)'; ctx.fillRect(x0 + 0.01, y0 + 0.006, (x1 - x0) - 0.02, 0.012);
+    } else if (d.foShape === 'teeth') { // Popcorn's yellow teeth plate: gold, a row of black teeth along its front edge
+      drawPart(d, '#E3B83A', d.robot, () => { ctx.fillStyle = INK; const n = 5, w = (y1 - y0) * 0.8 / n; for (let k = 0; k < n; k++) { const y = y0 + (y1 - y0) * 0.1 + w * (k + 0.5); ctx.beginPath(); ctx.moveTo(x1 - 0.13, y - w * 0.4); ctx.lineTo(x1 - 0.03, y); ctx.lineTo(x1 - 0.13, y + w * 0.4); ctx.closePath(); ctx.fill(); } });
+    } else if (d.foShape === 'clamp') { // T68: Railgun's burst rail clamp: a dark steel strap, bent, two bolt holes
+      drawPart(d, '#5B5E57', d.robot, () => { ctx.fillStyle = '#EFE8DA'; for (const x of [x0 + 0.04, x1 - 0.05]) { ctx.beginPath(); ctx.arc(x, 0, 0.012, 0, 6.29); ctx.fill(); } ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x0 + 0.02, y0 + 0.008, x1 - x0 - 0.04, 0.01); });
+    } else if (d.foShape === 'glass') { // T68: a shard of Scavenger's hopper dome
+      path(vs); ctx.fillStyle = 'rgba(170,215,240,0.6)'; ctx.fill(); ctx.lineWidth = PX * 1.8; ctx.strokeStyle = INK; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = PX * 1.4; ctx.beginPath(); ctx.moveTo(x0 + 0.03, y0 + 0.02); ctx.lineTo(x1 - 0.05, y0 + 0.035); ctx.stroke();
+    } else if (d.foShape === 'hat') { drawHat(Math.max(x1 - x0, y1 - y0) / 2); // T68: Grandmaster's hat
+    } else if (d.foShape === 'crate') { drawCrate((x1 - x0) / 2, false); // T68: Jukebox's tipped record crate
+    } else if (d.foShape === 'seam') { // T68: a strip of Whaler's hull, in the robot's colour, rivets along it
+      const k = S && d.robot ? S.robots.indexOf(d.robot) : 0; drawPart(d, TC(Math.max(0, k)).col, d.robot, () => { for (let x = x0 + 0.06; x < x1 - 0.03; x += 0.1) bolt(x, 0); });
+    } else if (d.foShape === 'casing') { // T69: half of Pogo's burst spring casing: a steel half dome, rivets on the rim, the torn edge dark
+      path(vs); ctx.fillStyle = '#A9ADA8'; ctx.fill(); ctx.lineWidth = PX * 2.2; ctx.strokeStyle = INK; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(0, 0, Math.max(x1 - x0, y1 - y0) * 0.3, 0, 6.29); ctx.fill();
+      for (const v of vs.slice(1, -1)) bolt(v[0] * 0.8, v[1] * 0.8); ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2.4; ctx.beginPath(); ctx.moveTo(vs[0][0], vs[0][1]); for (let k = 1; k <= 6; k++) ctx.lineTo(vs[0][0] + (vs[vs.length - 1][0] - vs[0][0]) * k / 6 + (k % 2 ? 0.012 : -0.012), vs[0][1] + (vs[vs.length - 1][1] - vs[0][1]) * k / 6); ctx.stroke();
+    } else if (d.foShape === 'spring') { // T69: Pogo's uncoiled spring: a gold coil stretched out along the floor, still curled at one end
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; const L2 = (x1 - x0) / 2, pts = [];
+      for (let k = 0; k <= 70; k++) { const a = k * 0.32, r = 0.012 + k * 0.0007; pts.push([-L2 * 0.55 + Math.cos(a) * r * 3.2, Math.sin(a) * r * 3.2]); }
+      for (let k = 0; k <= 60; k++) { const q = k / 60; pts.push([-L2 * 0.55 + q * L2 * 1.55, Math.sin(q * 26) * 0.03 * (1 - 0.3 * q)]); }
+      for (const [w, c] of [[PX * 6.5, INK], [PX * 3.5, '#E3B83A']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); }
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+    } else if (d.foShape === 'hood') { // T69: Blacksmith's hood, knocked off: the dark sloped box, its vent slats
+      path(vs); ctx.fillStyle = '#4b4a47'; ctx.fill(); ctx.lineWidth = PX * 2.4; ctx.strokeStyle = INK; ctx.stroke(); ctx.fillStyle = '#353431'; ctx.fillRect(x0 * 0.6, y0 * 0.5, (x1 - x0) * 0.6, (y1 - y0) * 0.5); ctx.strokeStyle = '#232220'; ctx.lineWidth = PX * 2; for (let k = 1; k < 5; k++) { const x = x0 * 0.6 + (x1 - x0) * 0.6 * k / 5; ctx.beginPath(); ctx.moveTo(x, y0 * 0.45); ctx.lineTo(x, y1 * 0.45); ctx.stroke(); }
+    } else if (d.foShape === 'wire') { // T69: Lodestone's unwound copper wire: a loose tangle along the floor
+      ctx.lineCap = 'round'; const L2 = (x1 - x0) / 2, pts = []; for (let k = 0; k <= 80; k++) { const q = k / 80, a = q * 17; pts.push([-L2 + q * 2 * L2 + Math.cos(a) * 0.035, Math.sin(a) * 0.035 + Math.sin(q * 5) * 0.012]); }
+      for (const [w, c] of [[PX * 5, INK], [PX * 2.8, '#E0903F']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); } ctx.lineCap = 'butt';
+    } else if (d.foShape === 'tip') { // T69: Hornet's broken spear tip: bright steel, ragged at the break
+      path(vs); ctx.fillStyle = '#C9CBC4'; ctx.fill(); ctx.lineWidth = PX * 2; ctx.strokeStyle = INK; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(x0 + 0.02, -0.006, (x1 - x0) * 0.6, 0.008);
+      if (d.stuckIn) { const t = performance.now() / 1000; if (Math.sin(t * 17) > 0.3) { ctx.strokeStyle = '#FFE14D'; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.moveTo(x1 - 0.02, 0); ctx.lineTo(x1 + 0.04, -0.03); ctx.moveTo(x1 - 0.02, 0); ctx.lineTo(x1 + 0.04, 0.03); ctx.stroke(); } }
+    } else if (d.foShape === 'leg') { // T69: a Tarantula leg lying on the floor: hip, knee, foot
+      const sd = d.legSide || 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; const P3 = [[-0.12, -sd * 0.06], [0.0, sd * 0.04], [0.13, -sd * 0.03]];
+      for (const [w, c] of [[0.05, INK], [0.03, '#6F7169']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); P3.forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); }
+      ctx.fillStyle = '#E3B83A'; ctx.beginPath(); ctx.arc(0, sd * 0.04, 0.022, 0, 6.29); ctx.fill(); ctx.lineWidth = PX * 1.4; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+    } else if (d.foShape === 'head') { hydraHead(1); // T69: a cut-off Hydra head
+    } else if (d.foShape === 'weight') { drawWeightBlock((y1 - y0) / 2, false); // T71a: Forklift's counterweight
+    } else if (d.foShape === 'cover') { path(vs); ctx.fillStyle = '#9A9C94'; ctx.fill(); ctx.lineWidth = PX * 2.2; ctx.strokeStyle = INK; ctx.stroke(); hazStripes(-0.1, -0.03, 0.2, 0.06); ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.2; ctx.strokeRect(-0.1, -0.03, 0.2, 0.06); bolt(-0.12, -0.08); bolt(-0.12, 0.08); ctx.fillStyle = '#17120D'; ctx.beginPath(); ctx.arc(0.11, 0.08, 0.014, 0, 6.29); ctx.arc(0.11, -0.08, 0.014, 0, 6.29); ctx.fill(); // T71a: Snapjaw's ram cover, two bolts torn out
+    } else if (d.foShape === 'scythe') { path(vs); ctx.fillStyle = '#C9CBC4'; ctx.fill(); ctx.lineWidth = PX * 2.2; ctx.strokeStyle = INK; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.moveTo(-0.13, -0.07); ctx.lineTo(0.1, -0.055); ctx.lineTo(0.15, -0.012); ctx.stroke(); ctx.strokeStyle = '#17120D'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.moveTo(-0.14, -0.07); ctx.lineTo(-0.12, -0.03); ctx.lineTo(-0.145, 0.0); ctx.lineTo(-0.125, 0.02); ctx.stroke(); // T71a: Scythe's snapped blade: bright cutting edge, torn end
+    } else if (d.foShape === 'axehead') { ctx.strokeStyle = 'rgba(20,14,8,0.55)'; ctx.lineWidth = PX * 1.8; ctx.beginPath(); for (const [ax, ay] of [[0.13, -0.08], [0.15, 0.02], [0.12, 0.1], [0.1, -0.16]]) { ctx.moveTo(0.06, ay * 0.6); ctx.lineTo(ax, ay); } ctx.stroke(); // cracks in the floor where it bit in
+      path(vs); ctx.fillStyle = '#B9BBB4'; ctx.fill(); ctx.lineWidth = PX * 2.4; ctx.strokeStyle = INK; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(0.045, -0.12, 0.015, 0.24); ctx.fillStyle = '#17120D'; ctx.beginPath(); ctx.arc(-0.02, 0, 0.022, 0, 6.29); ctx.fill(); // T71a: Thumper's axe head, the empty handle socket
+    } else if (d.foShape === 'thread') { // T71b: Corkscrew's stripped screw thread: a coil of bright steel ribbon, sharp edged
+      ctx.lineCap = 'round'; const L2 = (x1 - x0) / 2, n = 7;
+      for (const [w, c] of [[PX * 7, INK], [PX * 4.2, '#C9CBC4']]) { ctx.strokeStyle = c; ctx.lineWidth = w; for (let k = 0; k < n; k++) { const x = -L2 + 0.03 + k * (2 * L2 - 0.06) / (n - 1); ctx.beginPath(); ctx.ellipse(x, 0, 0.03, 0.045, 0.35, 0, 6.29); ctx.stroke(); } }
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = PX * 1.2; for (let k = 0; k < n; k++) { const x = -L2 + 0.03 + k * (2 * L2 - 0.06) / (n - 1); ctx.beginPath(); ctx.ellipse(x, 0, 0.03, 0.045, 0.35, 3.6, 5.2); ctx.stroke(); } ctx.lineCap = 'butt';
+    } else if (d.foShape === 'halfshell') { // T71b: half of Mauler's spiked ball shell, spikes out, the hollow inside dark
+      ctx.fillStyle = '#D9DBD4'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4; const rr0 = Math.max(x1 - x0, y1 - y0) * 0.5;
+      for (const v of vs.slice(1, -1)) { const a = Math.atan2(v[1], v[0]); ctx.beginPath(); ctx.moveTo(Math.cos(a - 0.22) * rr0 * 0.9, Math.sin(a - 0.22) * rr0 * 0.9); ctx.lineTo(Math.cos(a) * rr0 * 1.6, Math.sin(a) * rr0 * 1.6); ctx.lineTo(Math.cos(a + 0.22) * rr0 * 0.9, Math.sin(a + 0.22) * rr0 * 0.9); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      path(vs); ctx.fillStyle = '#5B5E57'; ctx.fill(); ctx.lineWidth = PX * 2; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.save(); path(vs); ctx.clip(); ctx.fillStyle = '#17120D'; ctx.beginPath(); ctx.arc(0, 0, rr0 * 0.62, 0, 6.29); ctx.fill(); ctx.restore(); // hollow inside
+    } else if (d.foShape === 'fork') { // T71b: Vertigo's snapped disc fork: dark steel, a hazard band, the axle hole, ragged where it broke
+      path(vs); ctx.fillStyle = '#4A4540'; ctx.fill(); ctx.lineWidth = PX * 2; ctx.strokeStyle = INK; ctx.stroke(); hazStripes(-0.06, -0.018, 0.05, 0.036); ctx.fillStyle = '#EFE8DA'; ctx.beginPath(); ctx.arc(0.05, 0.002, 0.012, 0, 6.29); ctx.fill(); ctx.stroke();
+    } else if (d.foShape === 'spool') { // T71b: Angler's reel spool rolling free: gold line wound on it, dark flanges
+      const r = (x1 - x0) / 2; ctx.fillStyle = '#3A3A36'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#C9A227'; ctx.beginPath(); ctx.arc(0, 0, r * 0.8, 0, 6.29); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#8E6B12'; ctx.lineWidth = PX * 1.2; for (const k of [0.62, 0.45]) { ctx.beginPath(); ctx.arc(0, 0, r * k, 0, 6.29); ctx.stroke(); } ctx.fillStyle = '#8C8F86'; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#17120D'; ctx.fillRect(-r * 0.05, -r * 0.25, r * 0.1, r * 0.5);
+      ctx.strokeStyle = 'rgba(250,240,200,0.9)'; ctx.lineWidth = PX * 1.3; ctx.beginPath(); ctx.moveTo(r * 0.8, 0); ctx.quadraticCurveTo(r * 1.4, r * 0.6, r * 1.1, r * 1.3); ctx.stroke(); // a loose end of line
+    } else if (d.foShape === 'gear') { // T71b: half of Pincher's shattered timing gear: gold teeth on the round edge, broken across
+      ctx.fillStyle = '#C9A227'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.6; ctx.beginPath(); const r = (y1 - y0) / 2;
+      for (let k = 0; k <= 12; k++) { const a = -Math.PI / 2 + k / 12 * Math.PI, rr2 = k % 2 ? r : r * 0.8; ctx.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } ctx.lineTo(0.012, r * 0.5); ctx.lineTo(-0.01, r * 0.15); ctx.lineTo(0.01, -r * 0.2); ctx.lineTo(-0.008, -r * 0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#8E6B12'; ctx.fillRect(0.0, -0.008, r * 0.6, 0.016); ctx.fillStyle = '#5B5E57'; ctx.beginPath(); ctx.arc(0, 0, 0.022, -Math.PI / 2, Math.PI / 2); ctx.fill(); ctx.stroke();
+    } else if (d.foShape === 'lid') { drawYoyoLid((x1 - x0) / 2, false); // T71c: Yoyo's winch cover, rolling about
+    } else if (d.foShape === 'turret') { // T71c: Gaucho's bola turret on its side: the barrel, the round turret, a bola still loaded
+      ctx.fillStyle = '#8C8F86'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2.2; rr(0.02, -0.06, 0.28, 0.12, 0.02); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 0.12, 0, 6.29); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#17120D'; ctx.beginPath(); ctx.arc(0, 0, 0.07, 0, 6.29); ctx.fill(); ctx.strokeStyle = '#C9A227'; ctx.lineWidth = PX * 1.6; ctx.beginPath(); ctx.arc(0, 0, 0.1, 0.6, 2.2); ctx.stroke(); // the torn bearing underneath
+      ctx.strokeStyle = '#C9A26A'; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.moveTo(0.18, -0.07); ctx.lineTo(0.24, 0.07); ctx.stroke(); for (const [x, y] of [[0.18, -0.07], [0.24, 0.07]]) { ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 1.4; ctx.beginPath(); ctx.arc(x, y, 0.03, 0, 6.29); ctx.fill(); ctx.stroke(); }
+    } else if (d.foShape === 'bungee') { // T71c: Slingshot's snapped bungee: a long red rubber cord, frayed at both ends
+      ctx.lineCap = 'round'; for (const [w, c] of [[0.075, INK], [0.05, '#D24B3A']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0 + 0.03, 0); ctx.bezierCurveTo(x0 * 0.4, -0.05, x1 * 0.3, 0.05, x1 - 0.03, 0); ctx.stroke(); } ctx.lineCap = 'butt';
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = PX * 1.4; ctx.beginPath(); ctx.moveTo(x0 + 0.06, -0.012); ctx.bezierCurveTo(x0 * 0.4, -0.06, x1 * 0.3, 0.035, x1 - 0.06, -0.012); ctx.stroke();
+      ctx.fillStyle = '#7A231B'; for (const ex of [x0 + 0.01, x1 - 0.01]) for (const dy of [-0.02, 0, 0.02]) { ctx.beginPath(); ctx.arc(ex + (ex < 0 ? -0.01 : 0.01), dy, 0.008, 0, 6.29); ctx.fill(); }
+    } else if (d.foShape === 'hubcap') { // T71c: Orbiter's rotor lock cap: a round steel cap with the hazard stripe, the sheared pin under it
+      const r = (x1 - x0) / 2; ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.fillStyle = HAZ; ctx.fillRect(-0.02, -r * 0.9, 0.04, r * 1.8); ctx.strokeRect(-0.02, -r * 0.9, 0.04, r * 1.8);
+      ctx.fillStyle = '#B9BBB4'; ctx.beginPath(); ctx.arc(r * 0.45, r * 0.35, 0.018, 0, 6.29); ctx.fill(); ctx.stroke();
+    } else if (d.foShape === 'tanks') { drawTanks(true); // T71c: Rotisserie's twin fuel tanks, strap snapped
+      ctx.fillStyle = 'rgba(30,20,10,0.5)'; ctx.beginPath(); ctx.ellipse(-0.16, 0.0, 0.05, 0.03, 0, 0, 6.29); ctx.fill(); // a drip of fuel
+    } else if (d.foShape === 'tarm') { // T71c: Trebuchet's snapped throwing arm: the gold bar, ragged at the break, the counterweight still on its end
+      ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 0.07; ctx.beginPath(); ctx.moveTo(-0.12, 0); ctx.lineTo(0.3, 0); ctx.stroke(); ctx.strokeStyle = '#C9A227'; ctx.lineWidth = 0.045; ctx.stroke(); ctx.lineCap = 'butt';
+      ctx.fillStyle = '#5B5E57'; ctx.strokeStyle = INK; ctx.lineWidth = PX * 2; ctx.fillRect(-0.24, -0.11, 0.14, 0.22); ctx.strokeRect(-0.24, -0.11, 0.14, 0.22);
+      ctx.fillStyle = '#17120D'; path([[0.3, -0.025], [0.33, -0.012], [0.315, 0.0], [0.34, 0.012], [0.3, 0.025]]); ctx.fill();
+    } else { // Buzzkill's snapped half bar: bright steel, a sharpening stripe, ragged where it broke
+      drawPart(d, '#C9CBC4', d.robot, () => { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x0 + 0.04, -0.012, (x1 - x0) - 0.08, 0.014); });
+    }
+    ctx.restore();
+  }
   function drawDebris(d) {
     if (d.gone && !d.fellT) return;
     if (d.fellT) return;
     const b = d.body, p = b.getPosition(), a = b.getAngle(), v = b.getLinearVelocity(), sp = Math.hypot(v.x, v.y);
     if (sp > 2) { ctx.strokeStyle = `rgba(255,240,210,${Math.min(0.5, sp / 12)})`; ctx.lineWidth = 0.05; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p.x - v.x * 0.07, p.y - v.y * 0.07); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.lineCap = 'butt'; }
+    if (d.foShape) { if (!d.stuckIn) drawFoPiece(d); return; }   // T67: a breakaway piece on the floor (T69: a stuck one is drawn over the robots)
     if (d.key === 'blade') { drawBlade(d, null); return; }
     if (d.key === 'buzz') { drawBuzz(d, null); return; }
     if (d.key === 'record') { drawRecord(d); return; }
@@ -1005,7 +1675,7 @@
     if (d.key === 'orbdisc' || d.key === 'gmsaw') { drawBuzz(d, { buzzW: d.body.getAngularVelocity(), buzzMax: 95, buzzR: 0.13 }); return; }
     if (d.key === 'glove') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(a); gloveShape(1); ctx.restore(); return; }
     if (d.key === 'ball') { drawBall(d); return; }
-    if (d.key === 'shell') { drawShell(d, null, 0); return; }
+    if (d.key === 'shell') { if (d.bare) drawFlywheel(d, null); else drawShell(d, null, 0); return; }
     if (d.key === 'twinsaw') { drawBuzz(d, { buzzW: 0, buzzMax: 100, buzzR: 0.12 }); return; }
     ctx.save(); ctx.translate(p.x + 0.03, p.y + 0.03); ctx.rotate(a); ctx.fillStyle = 'rgba(20,14,8,0.25)'; path(d.verts); ctx.fill(); ctx.restore();
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(a);
@@ -1054,6 +1724,7 @@
   }
   function drawCratesAndWarnings() {
     const t = performance.now() / 1000;
+    for (const R of S.robots) if (R.foFires && R.foFires.length) drawFuelFires(R);   // T71c: Rotisserie's burning fuel trail
     for (const o of S.oils) { const k = Math.min(1, o.life / 1.5); ctx.fillStyle = `rgba(18,14,10,${0.75 * k})`; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r * 0.82, o.x * 3, 0, 6.29); ctx.fill(); ctx.fillStyle = `rgba(120,110,160,${0.25 * k})`; ctx.beginPath(); ctx.ellipse(o.x - o.r * 0.25, o.y - o.r * 0.2, o.r * 0.35, o.r * 0.15, 0.5, 0, 6.29); ctx.fill(); }
     if (S.spikes) for (const k of S.spikes) { // Floor Spikes: warning ring, then a plate of steel spikes
       if (k.t < k.warn) { ctx.save(); ctx.strokeStyle = `rgba(220,38,38,${0.5 + 0.4 * Math.sin(k.t * 25)})`; ctx.lineWidth = 0.05; ctx.setLineDash([0.12, 0.08]); ctx.beginPath(); ctx.arc(k.x, k.y, k.r, 0, 6.29); ctx.stroke(); ctx.restore(); continue; }
@@ -1273,7 +1944,8 @@
     // robot in the air is drawn last
     const order = S.robots.slice().sort((a, b) => (a.airborne > 0) - (b.airborne > 0) || (b.inPit ? 1 : 0) - (a.inPit ? 1 : 0));
     for (const R of S.robots) if (R.forks && !R.inPit) drawForks(R, R.id);
-    for (const R of order) drawRobot(R, R.id);
+    for (const R of order) { const jg = lopShake(R); if (jg) { ctx.save(); ctx.translate(jg[0], jg[1]); } drawRobot(R, R.id); if (jg) ctx.restore(); } // T72: Buzzkill's lopsided bar shakes the whole robot (drawing only; the sim's shake is real but small on screen)
+    for (const d of S.debris) if (d.stuckIn && d.foShape) drawFoPiece(d);   // T69: a spear tip stuck in a robot shows on top of it
     drawTows();
     for (const R of order) if (R.winch && R.spec.weapon === 'anchor' && !R.inPit) drawAnchor(R); // the anchor sits in the wall, over the wall drawing
     for (const R of order) if (R.bricks && R.l4.carry && R.l4.carry.attached && !R.inPit) drawBrick(R.l4.carry, true); // a block up on the crane hook is above everything
@@ -1598,24 +2270,29 @@
   // a still picture of a robot as it stands (lost parts missing, the lid as it is), drawn with the fight renderer.
   // Returns a square canvas (cached by spec), front up. The tabletop game draws it on its garage bays and lots.
   const PCACHE = new Map();
-  function portrait(spec, size) {
+  // T74: o = { levels: true } draws the robot's damage levels (next gen; also on while V.dmgLv is set), o = { lv: { drive, weapon, body }, wreck }
+  // forces them (the lab's row of levels).
+  function portrait(spec, size, o) {
     size = Math.max(32, Math.round(size || 160));
-    const key = size + '|' + JSON.stringify(spec);
+    const key = size + '|' + JSON.stringify(spec) + (o || V.dmgLv || V.ng ? '|' + JSON.stringify(o || 0) + (V.dmgLv ? 'L' : '') + (V.ng ? 'N' : '') : '');
     if (PCACHE.has(key)) return PCACHE.get(key);
     const c = document.createElement('canvas'); c.width = c.height = size;
-    const P = L.create({ a: spec, b: spec, seed: 1 }), R = P.robots[0];
+    const ng = o && o.shapes != null ? !!o.shapes : !!(V.dmgLv || V.ng), P = L.create({ a: spec, b: spec, seed: 1, shapes: ng }), R = P.robots[0];   // T75: next-gen pictures show the next-gen body shapes
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    for (const q of R.parts) if (q.attached || q.kind === 'chassis') for (const [x, y] of q.home) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    let bR = R; if (spec.flyoffGone || (spec.wear && spec.wear.fo)) { const s2 = Object.assign({}, spec); delete s2.flyoffGone; if (s2.wear) { s2.wear = Object.assign({}, s2.wear); delete s2.wear.fo; } s2.flyoffKeep = true; bR = L.create({ a: s2, b: s2, seed: 1, shapes: ng }).robots[0]; } // T71c: a robot without its piece is framed like the robot as it comes (same scale, same centre)
+    for (const q of bR.parts) if (q.attached || q.kind === 'chassis') for (const [x, y] of q.home) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const k = size / (Math.max(x1 - x0, y1 - y0) + 0.3), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, b = R.body, pos = b.getPosition(), ang = b.getAngle();
     const sS = S, sCtx = ctx, sPX = PX;
     try {
-      S = P; ctx = c.getContext('2d'); PX = 1 / k;
+      S = P; ctx = c.getContext('2d'); PX = 1 / k; PORTRAIT = true; DLV_ON = !!(o && o.levels); DLV_FORCE = o && o.lv ? Object.assign({ drive: 0, weapon: 0, body: 0 }, o.lv, { wreck: !!o.wreck }) : null;
+      if (o && o.wreck) R.alive = false;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.translate(size / 2, size / 2); ctx.scale(k, k); ctx.rotate(-Math.PI / 2);
       ctx.translate(-cx, -cy); ctx.rotate(-ang); ctx.translate(-pos.x, -pos.y);
       if (R.forks) drawForks(R, 0); // forks are not drawn by drawRobot (they go under everything)
+      if (R.blade && R.joint) R.blade.body.setTransform(R.blade.body.getPosition(), ang + Math.PI / 2 - 0.3); // T72: a spinner bar across the nose (a lopsided half bar: the long arm to one side, the stub to the other)
       drawRobot(R, 0);
     } catch (e) { /* a picture must never break the game */ }
-    finally { S = sS; ctx = sCtx; PX = sPX; }
+    finally { S = sS; ctx = sCtx; PX = sPX; PORTRAIT = false; DLV_ON = false; DLV_FORCE = null; }
     if (PCACHE.size > 300) PCACHE.clear();
     PCACHE.set(key, c);
     return c;
@@ -1687,5 +2364,45 @@
         ctx.beginPath(); ctx.moveTo(hover[0] - 0.15, hover[1]); ctx.lineTo(hover[0] + 0.15, hover[1]); ctx.moveTo(hover[0], hover[1] - 0.15); ctx.lineTo(hover[0], hover[1] + 0.15); ctx.stroke(); }
     }
   }
-  window.RobocusView = { mount, play, skip, close, integrity, replace(S2) { S = S2; if (root && !root.hidden) { buildPanels(); updatePanels(); } },   /* a replayed fight has new robot objects: the panels must show those, not the old copy */ portrait, drawDiagram, insideRows, V, setCards, toWorld, clientOf, get aiming() { return aim; }, get state() { return S; }, get fx() { return { flashes: flashN.wall + flashN.robot, wall: flashN.wall, robot: flashN.robot, dents: dents.length }; } };
+  // T73: what each breakaway piece is and does, in the voting page's words (tools/flyoff-page/gen.py; was in prototypes/flyoff-lab.html).
+  // [what comes off, what it changes]: the lab page and the game's cards (a robot that lost its piece) show these.
+  const FO_WHAT = {
+    Buzzkill: ['one half of the spinning bar: first it bends, then one arm snaps off near the hub', 'One long arm is left and a short ragged stub on the other side. The bar is out of balance: the robot shakes and drifts while it spins, and only the long end hits (full reach, about half as many hits, each still a proper one). The snapped arm lies on the floor.'],
+    Popcorn: ['the yellow teeth plate', 'Flips are weaker, and the bare flipper bends a little more with every flip. The plate lies on the floor.'],
+    Bricklayer: ['the brick stack: it topples', 'The blocks on its back break into small bricks that lie around as obstacles for everyone. The crane has nothing left to drop.'],
+    Gyro: ['its grey shell', 'A bare gold flywheel on its blue base is left: lighter and spun faster, but smaller, without teeth and out of true (it wobbles), so it hits softer. The shell lies on the floor as a big bump.'],
+    Railgun: ['the clamp that holds its rails together: the rails peel apart', 'It still fires, but wide (up to about 17° off): it can miss, or hit something it was not aiming at. The clamp lies on the floor.'],
+    Scavenger: ['its hopper: it cracks open', 'All the junk in it pours out behind it in one pile, a rough patch for everyone (it can\'t suck its own lost junk up again). It starts collecting from zero.'],
+    Grandmaster: ['its yellow hat', 'Under it is its brain, a wheel of six tools. Without the hat it stops choosing: every time it may change tool it grabs one at random. The hat lies on the floor.'],
+    Whaler: ['its hull: it splits down the middle', 'The winch drum and the rope show. The harpoon still fires, but the winch reels in at half speed, and a spinning weapon or a saw can cut the bare rope. A strip of the hull lies on the floor.'],
+    Jukebox: ['its record crate: it tips over', 'The records still in it slide out onto the floor, the crate lies with them. Its loader arm is bent: it has to drive right up to a record on the floor before it can throw again.'],
+    Pogo: ['the casing round its spring: it bursts in two halves', 'The gold spring uncoils across the floor. Only a stub of spring is left: Pogo can only make short weak hops from close in. Anyone who drives into the spring on the floor gets bounced (its own robot too).'],
+    Blacksmith: ['its dark hood', 'Under it is a glowing forge. Whoever touches Blacksmith now gets burnt a little, but with the hood off the forge overheats: every 12 s or so it has to stop hammering for 3 s. The hood lies on the floor.'],
+    Lodestone: ['the copper coil of its magnet: it unwinds', 'A thin bare magnet core is left: it pulls half as hard. The loose wire on the floor tangles the tracks or wheels of whoever drives into it, its own too.'],
+    Hornet: ['the tip of its spear: it breaks off', 'A jagged broken shaft is left: it still pierces a little, and a lunge that lands bashes the robot (a dent and a shove). If the tip broke off in the other robot it stays stuck there and keeps hurting it a little; otherwise it lies on the floor.'],
+    Tarantula: ['its legs, one at a time (up to three, on the side that takes the hits)', 'Sparking stumps are left. One leg gone: it limps; two gone on one side: it turns in circles; three: that side drags on the floor. The legs stay on the floor.'],
+    Hydra: ['its two side heads, one by one', 'Sparking stumps are left. Fewer heads, fewer bites: its strike arm waits longer between strikes (1.4 times as long with one head gone, twice as long with both). A stump zaps whoever touches it.'],
+    // T71a (batch A of all robots)
+    Forklift: ['the counterweight on its tail: it drops off', 'Under it is the little engine that drives the lift (a spinning fan, an exhaust that puffs). Without the weight it can\'t hold a robot up: it flicks robots off its forks at once instead of carrying them, and nose-dives under a robot much heavier than itself. The 14 kg block lies on the floor as a heavy lump.'],
+    Mincer: ['one of its grinder discs: it flies off the spindle', 'The disc skids away still spinning and bites whatever it touches for a few seconds (Mincer too). A bare spindle with its drive gear and a torn belt is left. The other grinder gets all the motor, and Mincer comes in crabwise, good grinder first: no more pinching a robot between two saws.'],
+    Scythe: ['the curved blade at the end of its arm: it snaps off', 'A bare steel pole is left. It can\'t cut any more, so it stops wiping to and fro: it waits until a robot is in reach and swats it, hard: the torn end of the pole rakes it and knocks it away spinning. The blade lies on the floor.'],
+    Snapjaw: ['the cover over its hydraulic ram: it pops off and the hose under it splits', 'The jaws lose pressure: they can\'t hold a robot any more, so Snapjaw chomps (a short bite, let go, bite again) instead of grabbing and dragging. The split hose spits oil between the jaws when it bites: small puddles robots slide in. The cover lies on the floor.'],
+    Thumper: ['its axe head: it flies off the handle', 'The head bites into the floor and stays there, a spike to drive round. The broken handle is a jagged steel tube: Thumper stabs with it, quick and short, small hits that go through armour, instead of one big slow chop.'],
+    Wrecker: ['its spiked flail ball: the chain snaps', 'The ball rolls on across the floor (it hardly slows down: a moving obstacle for both). A short end of broken chain is left: when it whips into a robot it wraps round it (LASSOED!), drags it round and flings it away, tearing at it as it rips loose.'],
+    // T71b (batch B of all robots)
+    Corkscrew: ['the screw thread round its drill: it strips off', 'A smooth hex bar with a chisel point is left. It can\'t screw itself in and anchor any more: it pins robots against the wall and rubs them with the bare spinning bar, and the part it rubs gets hot (it glows, then burns). The thread lies on the floor as a coil of steel ribbon.'],
+    Mauler: ['the spiked shell round its flail ball: it cracks in two', 'Inside the ball was a coil of light whip chain: it uncoils, twice as long as the old chain. Mauler hangs back at whip range and lashes (CRACK!): quick stinging hits, hardly any knock. The two spiked half shells lie on the floor spikes up: a wheel or track that rolls onto one is punctured (its own too).'],
+    Thwacker: ['its whole tail: it drops off at the root, like a lizard\'s', 'The tail thrashes on the floor for a few seconds. Under the tail root was a short stiff stinger: Thwacker stops spinning, turns its back and reverses into robots, stabbing them with it.'],
+    Vertigo: ['one of the two forks that hold its disc: it snaps off', 'The disc tips over on its axle: from above you now see its face. The tipped disc throws robots sideways and spins them round (and twists Vertigo the other way), instead of throwing them high in the air. The fork lies on the floor.'],
+    Angler: ['the spool of its fishing reel: it flies off and rolls away', 'The bare reel is left: a gear turning freely and a broken ratchet pawl. Angler still gaffs, but it can\'t reel in: it turns and drives off, trawling the hooked robot behind it along the floor (scraping it) until the hook tears out.'],
+    Pincher: ['one of the two timing gears on its nose: it shatters', 'The gears made both arms close together. Now they are out of step: they can\'t squeeze a robot, so they slap one after the other (left, right, left: SLAP!), batting it between them instead of clamping and dragging it. Half of the gear lies on the floor.'],
+    // T71c (batch C of all robots: the last six)
+    Yoyo: ['the round cover on its winch: it pops off', 'With it goes the brake that held the cable on the drum: the bare drum shows, the cable hangs off it in slack loops. Yoyo can\'t reel its saw back in, so it lets go: it spins the saw up on its nose and throws it free (LET FLY!), a flying saw, then drives over to pick it up again. The cover rolls away on the floor.'],
+    Gaucho: ['its bola launcher turret: it is knocked off its ring', 'Under it: the gold turret ring and the open magazine of spare bolas. Without the turret it can\'t aim or throw far: it has to stop and turn its nose on the robot, then flicks a bola from the open magazine straight ahead, slower and only at short range. The nose saw still goes in once a robot is tied up. The turret lies on the floor.'],
+    Slingshot: ['its heavy red bungee: it snaps', 'The steel cable and the winch still work, but nothing stores the energy. So it doesn\'t spike itself down and wait: as soon as the grapnel bites into the wall it winches itself straight down the cable (ZIP!), spiked prow first, and keeps winching once it hits, holding the robot on its spikes for a moment. More often, softer. The bungee lies on the floor.'],
+    Orbiter: ['the lock pin in the middle of its rotor: it shears off', 'The bare hub shows its broken lock teeth and a sparking copper slip ring. The rotor can\'t lock any more: the blades never dock in its flanks again (no side armour, no tucking in when a big spinner comes) and the booms jam half way out. Orbiter is a full-time top now: always spinning, a bit slower, on short tethers. The cap lies on the floor.'],
+    Rotisserie: ['the twin fuel tanks on its back: they tear out of their cradle', 'No fuel reaches the nozzle: no more flames at the nose. The torn fuel line at its tail keeps dribbling burning fuel: it leaves a trail of small fires that burn whoever drives through (not itself: it is built for fire). It still grabs robots, and now it backs up, dragging them through its own fire. The tanks lie on the floor.'],
+    Trebuchet: ['its throwing arm: it snaps at the pivot', 'The outer half flies off with its counterweight. Left: the jagged stump on its pivot and the bare gas ram that drove it. Trebuchet still scoops robots up, but instead of hurling them over its back it runs with them like a wheelbarrow, straight into the nearest wall, and dumps them there (DUMPED!).'],
+  };
+  window.RobocusView = { FO_WHAT, drawFrame() { if (S && root && !root.hidden) draw(); },   /* T74: one frame drawn now (for measuring the drawing time) */ mount, play, skip, close, integrity, replace(S2) { S = S2; if (root && !root.hidden) { buildPanels(); updatePanels(); } },   /* a replayed fight has new robot objects: the panels must show those, not the old copy */ portrait, drawDiagram, insideRows, V, setCards, toWorld, clientOf, get aiming() { return aim; }, get state() { return S; }, get fx() { return { flashes: flashN.wall + flashN.robot, wall: flashN.wall, robot: flashN.robot, dents: dents.length }; } };
 })();

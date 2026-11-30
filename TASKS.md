@@ -225,6 +225,12 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## To do
 
+- **After T76 (next gen in the game), in this order:** (1) tips scenario: why does a box stay open in Bets in some
+  bot runs so the bookie tip never shows (harness or game?); (2) re-measure the matchup table with next gen on, on
+  Kev's PC (a `tools\\*.cmd` like the combo hunt), so bookie formula odds and the power map match the fights players
+  now see; (3) shapes for the other 25 robots (proposal in `docs/robocus-body-shapes.md`) after Kev's word; (4)
+  rules page, rulebook, playtest kit and mates page: parts fly off, damage levels, repairs.
+
 - **T51. From Kev's playtest of 21 Nov (build 2026-11-21k, 15 rounds, 64 min, he won 13-10-9-9; log in
   /home/claude/t-play/kev-log.json).** Findings: (1) he hosted 9 of 15 rounds for 76 Cr and took 6 fame from hosting;
   AI host bids were 1-9 (T46 is on this); (2) the bookie ran 8 workers: duels got 77-200 test fights, but the three
@@ -271,6 +277,18 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 ## In progress
 
 ## Done
+
+- **T76. Next gen put into the real game** (30 Nov, Kev: "looks very good, put it in"; asked which, he chose "Yes,
+  into the real game"). `nextgen` (612be8a: parts that fly off for all 33 robots, lost pieces on the card and in the
+  garage, visual damage levels, eight body shapes) merged into `main` together with the lag fix; BUILD "tabletop 2.1
+  2026-11-30c", files stamp 783275c5. The engine's own default stays off; the game page switches it on with
+  `BAL.flyoff` (set it to false to go back to the old fights). Checks on the merged game: stock-fight fingerprint
+  470f6923 and sync check 89a95280 (engine default off), game-sim 2/2 finished 0 errors, mp-test OK desyncs 0 x3,
+  scenarios trading-floor, rejoin, stand-in, host-reload OK. NOT clean: the tips scenario's "bookie tip shows in
+  Bets" check passes only some runs (also on `nextgen` before the merge; the bot game sometimes sits with a box open
+  in Bets): see To do. Not done yet: balance re-measure on Kev's PC (the bookie's matchup table `src2/matrix.js` and
+  the power map are still from fights WITHOUT the next-gen damage and shapes), shapes for the other 25 robots, rules
+  page / rulebook / mates page text.
 
 - **T74 + T75. Visual damage levels for all 33 robots; body shapes for eight robots** (30 Nov; NEXT GEN ONLY: branch
   `nextgen` at `612be8a`, files stamp there 9c7c8261, BUILD "nextgen 2026-11-30b"; not on `main`). T74: each zone

@@ -14,7 +14,7 @@
   const TUNE = { buzzsaw: 1, sawrocket: 1, rocket: 1, harpoon: 1, dmg: 0.68, spinner: 1.15, drum: 0.62, flipper: 1.6, hammer: 0.75, crusher: 1.5, medium: 0.8, flame: 0.72, glove: 0.85, spear: 0.9, flail: 1.25 };
   const NOKNOB = { squeeze: 1, strain: 1, wrench: 1, dronegun: 1, dronelaser: 1, popper: 1, mine: 1, boom: 1, ram: 1, wall: 1, spikes: 1, floorsaw: 1, debris: 1, impact: 1, spikeplate: 1, ceiling: 1, piston: 1 };
   // arcade knobs: knock = extra knockback from weapon hits, fly = how far torn-off parts fly
-  const ARC = { knock: 1, fly: 2, events: true, crates: true, omni: 0.75, omniFace: 1, ff: 0.35, cx: { slide: false, under: false, crush: false, gut: false, crack: true, frag: true, bend: true, grindout: true, count: false }, pk: {}, chipNim: { f: 1.25, v: 1.2, turn: 1.5, maxLv: 1 } };   // chipNim (Kev, 9 Nov): tuning chips make a level 0/1 frame nimble // pk: 2.0 part potency knobs, e.g. pk.medic = 0.5 (default 1) // ff = friendly fire in 2v2
+  const ARC = { flyoff: false, knock: 1, fly: 2, events: true, crates: true, omni: 0.75, omniFace: 1, ff: 0.35, cx: { slide: false, under: false, crush: false, gut: false, crack: true, frag: true, bend: true, grindout: true, count: false }, pk: {}, chipNim: { f: 1.25, v: 1.2, turn: 1.5, maxLv: 1 } };   // chipNim (Kev, 9 Nov): tuning chips make a level 0/1 frame nimble // pk: 2.0 part potency knobs, e.g. pk.medic = 0.5 (default 1) // ff = friendly fire in 2v2
   const DT = 1 / 120, G = 9.8, HALF = 4; // arena is 8 x 8 m, centred on 0,0
   const TAU = Math.PI * 2;
   // Contact experiments (Kev, 11 Nov): what a bump does depends on where and how it lands. Four switches in ARC.cx, all off by default:
@@ -94,6 +94,24 @@
     wedge: { label: 'Wedge nose', d: 'Narrow pointed nose: deflects frontal hits sideways, less to grab at the front.' },
     round: { label: 'Round shell', d: 'Eight-sided shell: hard to grab or hit square, and it rolls back onto its wheels when flipped.' },
   };
+  /* T75 (Kev, 30 Nov: "try to change the current robots slightly by changing their shapes, some L shape, some rectangular, narrow, wide etc,
+   * to have more differentiation"). NEXT GEN ONLY: a fight with the next-gen switch on (S.ng: the fight option `shapes`, else `flyoff`).
+   * Eight robots, one per shape; the same total weight, about the same size, the same weapon. kl / kw stretch the hull (length / width);
+   * hullShape swaps the hull outline; hull(hl, hw) gives a hull of several pieces: the chassis (main, convex) and extra hull pieces (ext:
+   * real parts on the robot's body, Body zone, fewer hit points than the chassis: the shape's soft spot, they can be torn off).
+   * soft: where the shape's soft spot is (x in hl, y in hw), for the damage drawing (T74). Thumper stays square: the reference.
+   * Off (the default, and every current-game fight): nothing here runs. */
+  const rectP = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const NG_BODY = {
+    Bricklayer: { shape: 'wide', kl: 0.8, kw: 1.25, soft: [0.6, -1] },   // a wide, low dozer: room for the crane, hard to turn round; soft spot: its long flanks
+    Hornet: { shape: 'narrow', kl: 1.22, kw: 0.8, soft: [-1, 0] },        // a long thin dart behind the spear; soft spot: the long tail end
+    Vertigo: { shape: 'wedge', hullShape: 'wedge', soft: [1, 0] },          // a wedge nose round the disc; soft spot: the thin nose
+    Thwacker: { shape: 'round', hullShape: 'round', soft: [-1, 0] },       // a round shell that spins its tail; soft spot: the tail root at the back
+    Snapjaw: { shape: 'L', soft: [-0.65, -0.6], hull: (hl, hw) => ({ main: rectP(-0.3 * hl, hl, -hw, hw), ext: [{ label: 'Hook arm', v: rectP(-hl, -0.3 * hl, -hw, -0.15 * hw) }] }) },   // jaws on a full-width front; one arm runs back along the left side
+    Buzzkill: { shape: 'T', soft: [-1, 0], extHp: 0.5, hull: (hl, hw) => ({ main: rectP(0, hl, -1.1 * hw, 1.1 * hw), ext: [{ label: 'Tail', v: rectP(-hl - 0.06, 0, -0.5 * hw, 0.5 * hw) }] }) },   // a wide crossbar under the bar, a thin tail behind (tuned: tail 0.76 -> 1.0 of the hull's half width, its hit points 0.32 -> 0.5 of the chassis's)
+    Angler: { shape: 'fork', soft: [-0.7, 0.7], hull: (hl, hw) => ({ main: rectP(-0.15 * hl, hl, -hw, hw), ext: [{ label: 'Prong (left)', v: rectP(-hl - 0.06, -0.15 * hl, -hw, -0.42 * hw) }, { label: 'Prong (right)', v: rectP(-hl - 0.06, -0.15 * hl, 0.42 * hw, hw) }], noRear: true }) },   // a U open at the back: it trawls robots behind it
+  };
+  const NG_EXT_HP = 0.32;   // an extra hull piece's hit points, as a share of the chassis's
   function hullVerts(shape, hl, hw) {
     if (shape === 'chamfer') { const c = hw * 0.38; return [[-hl, -hw + c], [-hl + c, -hw], [hl - c, -hw], [hl, -hw + c], [hl, hw - c], [hl - c, hw], [-hl + c, hw], [-hl, hw - c]]; }
     if (shape === 'wedge') return [[-hl, -hw], [hl * 0.15, -hw], [hl, -hw * 0.42], [hl, hw * 0.42], [hl * 0.15, hw], [-hl, hw]];
@@ -340,6 +358,7 @@
       if (ra && rb && ra !== rb && ((ua.part.key === 'lifter' && rb.airborne <= 0) || (ub.part.key === 'lifter' && ra.airborne <= 0))) { c.setEnabled(false); return; }
       if ((ra && ra.airborne > 0.12 && ub.part && !ub.part.attached) || (rb && rb.airborne > 0.12 && ua.part && !ua.part.attached)) c.setEnabled(false);
     });
+    S.ng = opts.shapes != null ? !!opts.shapes : opts.flyoff != null ? !!opts.flyoff : !!ARC.flyoff;   // T75: next-gen body shapes (with the next-gen switch unless the option says otherwise)
     const r = S.rng;
     if (opts.robots && (opts.robots.length > 2 || (opts.mode === 'gang' && opts.robots.length === 2))) { // 2v2 or free-for-all: up to 4 robots, each with a team
       S.multi = true; S.mode = opts.mode || 'ffa';
@@ -367,6 +386,8 @@
     S.drones = []; S.ewalls = [];
     for (const R of S.robots) { R.drones = []; R.strain += R.spec.helpers.length; const dw = (R.spec.wear && R.spec.wear.drones) || [];
       R.spec.helpers.forEach((k, i) => { if (dw[i] != null && dw[i] <= 0) return; makeDrone(S, R, k, i); const d = R.drones[R.drones.length - 1]; d.idx = i; if (dw[i] != null) d.hp = dw[i] * d.maxHp; }); } // 2.0: a drone shot down last fight stays home
+    S.fo = opts.flyoff != null ? !!opts.flyoff : !!ARC.flyoff; // T67: parts that fly off (next-gen test), off by default
+    for (const R of S.robots) if (S.fo || R.spec.flyoffGone || R.spec.flyoffKeep || (R.spec.wear && R.spec.wear.fo)) foInit(S, R); // T73: wear.fo (a piece lost in an earlier fight) too
     return S;
   }
 
@@ -447,7 +468,7 @@
       const hurt = (k === 'medic' || k === 'fieldmedic') && near < 1.3 && (f01(R) < 1 || R.internals.some(q => q.hp < q.maxHp && (q.hp > 0 || q.key === 'motor' || q.key === 'wmotor')) || R.parts.some(q => q.attached && q.hp < q.maxHp));
       if (!hurt) d.revive = 0;
       if (hurt) {
-        const c = R.chassis, hk = k === 'fieldmedic' ? pkR('fieldmedic', R) : pkR('medic', R); c.hp = Math.min(c.maxHp, c.hp + 4 * hk * DT); for (const q of R.internals) if (q.hp > 0) q.hp = Math.min(q.maxHp, q.hp + 2 * hk * DT); for (const q of R.parts) if (q.attached && q.hp > 0 && q !== c) q.hp = Math.min(q.maxHp, q.hp + 3 * hk * DT);
+        const c = R.chassis, hk = k === 'fieldmedic' ? pkR('fieldmedic', R) : pkR('medic', R); c.hp = Math.min(c.maxHp, c.hp + 4 * hk * DT); for (const q of R.internals) if (q.hp > 0) q.hp = Math.min(q.maxHp, q.hp + 2 * hk * DT); for (const q of R.parts) if (q.attached && q.hp > 0 && q !== c) q.hp = Math.min(q.maxHp, q.hp + 3 * hk * DT); if (R.fo && !R.fo.done && !R.fo.keep) R.fo.pool = Math.min(R.fo.max, R.fo.pool + 3 * hk * DT); // T73: the piece too
         // a burnt-out motor gets restarted after 5 s of patching
         const dead = R.internals.find(q => q.hp <= 0 && (q.key === 'motor' || q.key === 'wmotor'));
         if (dead) { d.revive = (d.revive || 0) + DT; if (d.revive > 9) { d.revive = 0; dead.hp = dead.maxHp * 0.35; dead.state = ''; dead.heat = 0; callout(S, 'PATCHED UP!', rp.x, rp.y, false); say(S, `${R.name}: medic drone restarts the ${dead.label.toLowerCase()}`, R.id, true); } } if (R.battery.fire) R.battery.fire = Math.max(0, R.battery.fire - DT);
@@ -486,7 +507,11 @@
   const pkR = (k, R) => pk(k) * pq(k, R) * (R && R.spec && R.spec.partK && (R.spec.fromParts || []).includes(k) ? R.spec.partK : 1);
   const QSHIELD = { t: 1.5, cd: 8 }; // legendary quantum shield: phase time and recharge (s)
   function makeRobot(S, spec, id, x, y, ang) {
-    const C = CHASSIS[spec.chassis], hl = C.hl, hw = C.hw, W = WEAPONS[spec.weapon], a = spec.armour;
+    const NB = S.ng && NG_BODY[spec.preset] ? NG_BODY[spec.preset] : null;   // T75 (next gen): its body shape
+    if (NB && NB.hullShape) spec.shape = NB.hullShape;
+    const C = CHASSIS[spec.chassis], hl = C.hl * (NB && NB.kl || 1), hw = C.hw * (NB && NB.kw || 1), W = WEAPONS[spec.weapon], a = spec.armour;
+    const HB = NB && NB.hull ? NB.hull(hl, hw) : null, HP = HB ? [HB.main].concat(HB.ext.map(e => e.v)) : null;
+    const hwAt = (x, side) => { if (!HP) return hw; let m = -1e9; for (const P of HP) { const xs = P.map(q => q[0]); if (x < Math.min(...xs) - 0.02 || x > Math.max(...xs) + 0.02) continue; for (const q of P) m = Math.max(m, side * q[1]); } return m > -1e9 ? m : hw; };
     const body = S.world.createBody({ type: 'dynamic', position: V(x, y), angle: ang, linearDamping: 0.12, angularDamping: 0.5 });
     const group = -(id + 1);
     const R = {
@@ -516,16 +541,20 @@
     const wx = wheelsN === 6 ? [0.62 * hl, 0, -0.62 * hl] : wheelsN === 4 ? [0.55 * hl, -0.55 * hl] : [0];
     const wy = hw + 0.075, whx = tracks ? hl * 0.92 : wheelsN === 4 ? 0.11 : 0.135, why = tracks ? 0.062 : wheelsN === 4 ? 0.05 : 0.056;
     const extraMass = MOTORS[spec.motor].mass + bat.mass + a.top * 4 + 2 + D.mass + R.M.mass + (W.cat === 'top' ? W.mass : W.cat === 'spin' ? 5 : 0) + (design(spec).cm || 0);
-    const chassis = addPart('chassis', 'Chassis', 'chassis', hullVerts(spec.shape, hl, hw), { mass: C.mass + extraMass, hp: C.hp, thr: 2, z: 1 });
+    const cm = C.mass + extraMass, aAll = HP ? HP.reduce((t, P) => t + area(P), 0) : 1, rearM = HB && HB.noRear && a.rear > 0 ? 2.5 * a.rear * (BUMPERS[spec.bumper] || BUMPERS.steel).massK : 0;
+    const chassis = addPart('chassis', 'Chassis', 'chassis', HB ? HB.main : hullVerts(spec.shape, hl, hw), { mass: HB ? cm * area(HB.main) / aAll : cm, hp: C.hp, thr: 2, z: 1 });
     R.chassis = chassis;
+    if (HB) for (const e of HB.ext) { const q = addPart('armour', e.label, 'armour', e.v, { mass: cm * area(e.v) / aAll + rearM / HB.ext.length, hp: C.hp * (NB.extHp || NG_EXT_HP), thr: 2, rest: 0.15 }); q.ext = true; }   // T75: the extra hull pieces (their share of the weight; a fork's rear plate weight goes into its prongs)
+    if (NB) { R.ng = NB.shape; R.ngSoft = NB.soft ? [NB.soft[0] * hl, NB.soft[1] * hw] : null; }
     // wheels + their motors
     for (const side of [-1, 1]) for (const xx of wx) {
       const nm = (side < 0 ? 'Left' : 'Right') + (wheelsN === 6 ? (xx > 0 ? ' front' : xx < 0 ? ' rear' : ' middle') : wheelsN === 4 ? (xx > 0 ? ' front' : ' rear') : '');
-      const wheel = wheelsN === 6 ? addPart('wheel', nm + ' leg', 'wheel', rect(xx, side * (wy + 0.05), 0.06, 0.045), { mass: 2.2, hp: 45, friction: 0.7, tough: 0.9 })
-        : addPart('wheel', nm + (tracks ? ' track' : spec.drive === 'omni' ? ' omni wheel' : ' wheel'), 'wheel', rect(xx, side * wy, whx, why), { mass: 2.2, hp: tracks ? 80 : 38, friction: 0.7, tough: tracks ? 0.8 : 1.1 });
+      const wyS = HP ? hwAt(xx, side) + 0.075 : wy, hwS = HP ? hwAt(xx, side) : hw;   // T75: a wheel sits against the hull where it is
+      const wheel = wheelsN === 6 ? addPart('wheel', nm + ' leg', 'wheel', rect(xx, side * (wyS + 0.05), 0.06, 0.045), { mass: 2.2, hp: 45, friction: 0.7, tough: 0.9 })
+        : addPart('wheel', nm + (tracks ? ' track' : spec.drive === 'omni' ? ' omni wheel' : ' wheel'), 'wheel', rect(xx, side * wyS, whx, why), { mass: 2.2, hp: tracks ? 80 : 38, friction: 0.7, tough: tracks ? 0.8 : 1.1 });
       if (wheelsN === 6) { wheel.leg = true; }
-      const motor = addInt('motor', nm + ' motor', [xx, side * (hw - 0.09)], 34);
-      const slot = { lp: [xx, side * wy], side, wheel, motor, spin: 0, r: why * 0 + 0.07, slip: 0 };
+      const motor = addInt('motor', nm + ' motor', [xx, side * (hwS - 0.09)], 34);
+      const slot = { lp: [xx, side * wyS], side, wheel, motor, spin: 0, r: why * 0 + 0.07, slip: 0 };
       if (wheelsN === 6) slot.tri = (side > 0) !== (xx === 0); // alternating tripods
       wheel.slot = slot; motor.slot = slot; R.slots.push(slot);
     }
@@ -535,17 +564,22 @@
     const amat = lvl => ({ hp: 30 * lvl * BB.hpK, thr: 3 * lvl * BB.thrK, rest: BB.rest, sharp: BK === 'spiked' ? 1.6 : 0.35 });
     if (a.side > 0) for (const side of [-1, 1]) {
       // plates follow the hull: bevelled ends on chamfered and round hulls, a swept-back front on the wedge
-      const t = plate(a.side), yi = side * (hw + 0.15), yo = side * (hw + 0.15 + t), L = hl * 0.97, sh = spec.shape;
+      let sx0 = -hl, sx1 = hl, sw = hw;   // T75: on a hull of several pieces the plate covers the stretch where that side is widest
+      if (HP) { sw = Math.max(...HP.map(P => Math.max(...P.map(q => side * q[1])))); sx0 = 1e9; sx1 = -1e9; for (const P of HP) if (Math.max(...P.map(q => side * q[1])) > sw - 1e-6) { for (const q of P) { sx0 = Math.min(sx0, q[0]); sx1 = Math.max(sx1, q[0]); } } }
+      const t = plate(a.side), yi = side * (sw + 0.15), yo = side * (sw + 0.15 + t), xa = HP ? sx0 + 0.03 * hl : -hl * 0.97, xb = HP ? sx1 - 0.03 * hl : hl * 0.97, sh = spec.shape;   // (without a new shape: exactly as before)
       const eB = sh === 'chamfer' ? hw * 0.35 : sh === 'round' ? hw * 0.6 : 0, eF = sh === 'wedge' ? hl * 0.75 : eB;
-      const pv = [[-L, yi], [L, yi], [L - eF, yo], [-L + eB, yo]]; if (side > 0) pv.reverse();
+      const pv = [[xa, yi], [xb, yi], [xb - eF, yo], [xa + eB, yo]]; if (side > 0) pv.reverse();
       addPart('armour', (side < 0 ? 'Left' : 'Right') + ' armour', 'armour', pv, Object.assign({ mass: 3.5 * a.side * BB.massK }, amat(a.side)));
     }
     const bev = spec.shape === 'chamfer' ? hw * 0.3 : spec.shape === 'round' ? hw * 0.55 : 0;
-    if (a.rear > 0) { const t = plate(a.rear), W2 = hw + 0.15; addPart('armour', 'Rear armour', 'armour', [[-hl, -W2], [-hl, W2], [-hl - t, W2 - bev], [-hl - t, -W2 + bev]].reverse(), Object.assign({ mass: 2.5 * a.rear * BB.massK }, amat(a.rear))); }
+    if (a.rear > 0 && !(HB && HB.noRear)) { const t = plate(a.rear), W2 = hw + 0.15;
+      let rx = -hl, ry0 = -W2, ry1 = W2; if (HP) { rx = Math.min(...HP.map(P => Math.min(...P.map(q => q[0])))); const at = HP.filter(P => Math.min(...P.map(q => q[0])) < rx + 1e-6); ry0 = Math.min(...at.map(P => Math.min(...P.map(q => q[1])))) - 0.04; ry1 = Math.max(...at.map(P => Math.max(...P.map(q => q[1])))) + 0.04; }   // T75: across the hull's back end
+      addPart('armour', 'Rear armour', 'armour', [[rx, ry0], [rx, ry1], [rx - t, ry1 - bev], [rx - t, ry0 + bev]].reverse(), Object.assign({ mass: 2.5 * a.rear * BB.massK }, amat(a.rear))); }
     if (a.front > 0) { const t = plate(a.front), W2 = spec.shape === 'wedge' ? hw * 0.5 : hw + 0.15; addPart('armour', 'Front armour', 'armour', [[hl, -W2], [hl + t, -W2 + bev], [hl + t, W2 - bev], [hl, W2]], Object.assign({ mass: 2.5 * a.front * BB.massK }, amat(a.front))); }
     R.topArmour = a.top; R.bumper = BK;
     // top plate (lid) over the electronics: rattles loose under hits; when it flies off the processor chip is exposed
-    { const lv = hullVerts(spec.shape, hl * 0.72, hw * 0.78).map(q => [q[0] - 0.05 * hl, q[1]]); R.lid = { key: 'lid', label: 'Top plate', kind: 'lid', verts: lv, home: lv.map(q => q.slice()), outline: subdivide(lv), dents: [], scratches: [], body, robot: R, attached: true, hp: 18 + 26 * a.top, maxHp: 18 + 26 * a.top, heat: 0, state: '' }; }
+    { let lv = hullVerts(spec.shape, hl * 0.72, hw * 0.78).map(q => [q[0] - 0.05 * hl, q[1]]);
+      if (HB) { const xs = HB.main.map(q => q[0]), ys = HB.main.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2; lv = rect(cx - 0.03 * hl, cy, (Math.max(...xs) - Math.min(...xs)) / 2 * 0.72, (Math.max(...ys) - Math.min(...ys)) / 2 * 0.78); }   /* T75: the top plate sits on the chassis piece */ R.lid = { key: 'lid', label: 'Top plate', kind: 'lid', verts: lv, home: lv.map(q => q.slice()), outline: subdivide(lv), dents: [], scratches: [], body, robot: R, attached: true, hp: 18 + 26 * a.top, maxHp: 18 + 26 * a.top, heat: 0, state: '' }; }
     for (const q of parts) if (q.kind === 'armour') q.bumper = BK;
     // weapon
     const w = spec.weapon;
@@ -685,6 +719,9 @@
     R.chipPart = addInt('chip', 'Processor chip', [0.12 * hl, -0.12 * hw], 30, { top: true });
     if (spec.drive === 'boost') R.thruster = addInt('thruster', 'Thruster', [-0.75 * hl, 0], 40);
     if (R.mod !== 'none') R.module = addInt('module', R.M.label, [-0.1 * hl, 0.3 * hw], 40, { top: true });
+    if (HB) { const xs = HB.main.map(q => q[0]), ys = HB.main.map(q => q[1]), x0 = Math.min(...xs) + 0.06, x1 = Math.max(...xs) - 0.06, y0 = Math.min(...ys) + 0.06, y1 = Math.max(...ys) - 0.06;   // T75: what sat where the hull is now open goes inside the chassis piece
+      const inHull = p => HP.some(P => { const px = P.map(q => q[0]), py = P.map(q => q[1]); return p[0] >= Math.min(...px) && p[0] <= Math.max(...px) && p[1] >= Math.min(...py) && p[1] <= Math.max(...py); });
+      for (const q of R.internals) if (!inHull(q.lp)) q.lp = [Math.max(x0, Math.min(x1, q.lp[0])), Math.max(y0, Math.min(y1, q.lp[1]))]; }
     if (spec.wear) applyWear(S, R, spec.wear); // 2.0: damage carried over from the last fight
     R.massStart = body.getMass();
     R.prof = sideProfile(R, spec);
@@ -698,6 +735,7 @@
   function wearOf(R) {
     const w = { parts: {}, lost: [], ints: {}, lid: R.lid.attached ? r3(Math.max(0, R.lid.hp) / R.lid.maxHp) : 0, dents: {}, drones: R.spec.helpers.map((k, i) => { const d = (R.drones || []).find(q => q.idx === i); return d && d.alive ? r3(Math.max(0, d.hp) / d.maxHp) : 0; }) };
     for (const q of R.parts) {
+      if (q.foOff || q.foShaped) continue; // T73: a piece that flew off (and what it left): foInit makes it again from w.fo
       if (!q.attached) { w.lost.push(q.label); continue; }
       if (q.hp < q.maxHp) w.parts[q.label] = r3(Math.max(0, q.hp) / q.maxHp);
       if (q.dents.length && q.body === R.body) w.dents[q.label] = q.dents.map(d => [r3(d.x), r3(d.y), Math.round(d.a)]);
@@ -705,6 +743,7 @@
     if (R.lid.attached && R.lid.dents.length) w.dents['Top plate'] = R.lid.dents.map(d => [r3(d.x), r3(d.y), Math.round(d.a)]);
     for (const q of R.internals) if (q.hp < q.maxHp) w.ints[q.label] = r3(Math.max(0, q.hp) / q.maxHp);
     const mk = marksOf(R); if (mk) w.marks = mk;
+    if (R.fo && R.fo.n > 0 && !R.fo.keep) w.fo = R.fo.n; // T73 (Kev's rule 3): the pieces it lost stay lost until repaired in the garage
     return w;
   }
   /* T41 (Kev, 21 Nov: "keep bend until repair"): the wear marks a fight leaves stay on the robot until the zone is repaired.
@@ -716,11 +755,42 @@
    * A robot starts its next fight with them: same shape, same handling, same weak spots. Lost parts stay lost (w.lost). */
   const r4 = x => Math.round(x * 10000) / 10000, pt4 = v => [r4(v[0]), r4(v[1])], pt3 = v => [r3(v[0]), r3(v[1])];
   const sameVs = (a, b) => a && b && a.length === b.length && a.every((v, i) => Math.abs(v[0] - b[i][0]) < 5e-5 && Math.abs(v[1] - b[i][1]) < 5e-5);
+  /* T74 (Kev, 30 Nov: "a level-type visual destruction system, where robots get damaged progressively, visually obvious"). Next gen.
+   * READ ONLY: works out how bad each repair zone looks from the state a fight already keeps (part health, lost parts, the breakaway
+   * piece); nothing here changes a fight. Levels: 0 new, 1 scuffed, 2 dented, 3 torn open; wreck = counted out (not alive).
+   * Score of a zone = 1 - health, half weighted by each part's hit points, half the plain mean of its parts (a lost part counts 0).
+   * Thresholds DMGLV picked from 214 seeded fights (docs/robocus-damage-levels.md). The breakaway piece (FLYOFF) is part of the same
+   * story: its zone shows at least scuffed once the piece starts to go (warn), at least dented once it is off. */
+  const DMG_WINT = new Set(['wmotor', 'turret', 'arm', 'ring', 'reel', 'coil', 'auger', 'rotor', 'carousel', 'tarm', 'winch', 'boom', 'fang', 'hook', 'beakram', 'nozzle', 'smitharm', 'loader', 'launcher', 'intake', 'aircan', 'crane', 'pogo', 'rails', 'caps', 'spool']);
+  function dmgZoneOf(q) { // the same zones as the garage (src2/repair.js zoneOfPart)
+    if (q.kind === 'wheel' || q.leg) return 'drive';
+    if (q.kind === 'weapon') return 'weapon';
+    if (q.kind === 'internal') return q.key === 'motor' || q.key === 'thruster' ? 'drive' : DMG_WINT.has(q.key) ? 'weapon' : 'body';
+    return 'body';
+  }
+  const DMGLV = { drive: [0.06, 0.3, 0.6], weapon: [0.06, 0.3, 0.8], body: [0.1, 0.3, 0.58], mix: 0.5, foWarn: 1, foOff: 2 };
+  const DMG_WORD = ['new', 'scuffed', 'dented', 'torn open'];
+  function dmgLevels(R) {
+    const Z = { drive: [0, 0, 0, 0], weapon: [0, 0, 0, 0], body: [0, 0, 0, 0] }; // [hp, maxHp, sum of fractions, parts]
+    const add = (q, z) => { const f = q.attached !== false && q.hp > 0 ? Math.min(1, q.hp / q.maxHp) : 0, o = Z[z]; o[0] += f * q.maxHp; o[1] += q.maxHp; o[2] += f; o[3]++; };
+    for (const q of R.parts) if (!q.foOff && !q.foShaped) add(q, dmgZoneOf(q));
+    for (const q of R.internals) add(q, dmgZoneOf(q));
+    if (R.lid) add(R.lid, 'body');
+    const out = { wreck: !R.alive, s: {} }, F = R.fo, foZ = F ? (F.key === 'Tarantula' ? 'drive' : 'weapon') : null;
+    for (const z of ['drive', 'weapon', 'body']) {
+      const o = Z[z], s = o[3] ? DMGLV.mix * (1 - o[0] / o[1]) + (1 - DMGLV.mix) * (1 - o[2] / o[3]) : 0, T = DMGLV[z];
+      let l = s >= T[2] ? 3 : s >= T[1] ? 2 : s >= T[0] ? 1 : 0;
+      if (z === foZ) { if (F.n > 0) l = Math.max(l, DMGLV.foOff); else if (F.warned) l = Math.max(l, DMGLV.foWarn); }
+      out[z] = l; out.s[z] = Math.round(s * 1000) / 1000;
+    }
+    out.max = Math.max(out.drive, out.weapon, out.body);
+    return out;
+  }
   function marksOf(R) {
     const out = {}; let n = 0;
     const put = (lb, m) => { if (Object.keys(m).length) { out[lb] = Object.assign(out[lb] || {}, m); n++; } };
     for (const q of R.parts) {
-      if (!q.attached || q.kind === 'wheel') continue;
+      if (!q.attached || q.kind === 'wheel' || q.foShaped) continue; // (T73: a part the piece's pop reshaped: foInit makes it again)
       const m = {};
       if (q.v0 && !sameVs(q.verts, q.v0)) m.v = q.verts.map(pt4);
       if (q.vBase && !sameVs(q.vBase, q.v0)) m.vb = q.vBase.map(pt4);
@@ -901,10 +971,11 @@
     if (S.wx.crack || S.wx.grindout) d = wearPre(S, R, part, h, d);
     const before = part.hp;
     part.hp -= d;
+    if (R.fo) foFeed(S, R, part, d, h); // T67 (switch off: R.fo is never set)
     const src = h.src && h.src !== R && !(S.multi && h.src.team === R.team) ? h.src : null;
     R.stats.taken += d; if (h.cause === 'floorsaw' || h.cause === 'spikes' || h.cause === 'icewall') R.stats.hz = (R.stats.hz || 0) + d;   // arena hazard damage (stats only)
     if (src) {
-      src.stats.dealt += d; src.lastHit = S.t; const k = h.cause || 'impact'; src.stats.dealtBy[k] = (src.stats.dealtBy[k] || 0) + d;
+      src.stats.dealt += d; src.lastHit = S.t; const k = h.cause || 'impact'; if (src.fo) { foTally(src, d, k); if (foDef(src).dealt) foFedBy(S, src, d, k, part); } src.stats.dealtBy[k] = (src.stats.dealtBy[k] || 0) + d;
       if (d > src.stats.biggest) { src.stats.biggest = d; src.stats.biggestBy = k; }
       src.hype = Math.min(100, (src.hype || 0) + d * 0.3 + (d > 15 ? 5 : 0));
       if (src.hype >= 100 && !(src.rage > 0) && src.alive) { src.hype = 0; src.rage = 6; say(S, `${src.name} goes into RAGE MODE`, src.id, true); const sp = src.body.getPosition(); callout(S, 'RAGE MODE!', sp.x, sp.y, true); }
@@ -1043,7 +1114,7 @@
     const part = { key: 'chunk', label, kind: 'debris', verts, outline: subdivide(verts), dents: [], fx: null, body, robot: R, attached: false, hp: 0, maxHp: 1, heat: 0, sharp: 0.4, tough: 1, wheelRoll: false };
     part.fx = body.createFixture({ shape: pl.Polygon(verts.map(p => V(p[0], p[1]))), density: mass / area(verts), friction: 0.5, restitution: 0.2, userData: { part } });
     S.debris.push(part);
-    const chunks = S.debris.filter(d => d.kind === 'debris' && !d.gone);
+    const chunks = S.debris.filter(d => d.kind === 'debris' && !d.gone && !d.fo); // (T67: breakaway pieces stay for the whole fight)
     if (chunks.length > 24) { const old = chunks[0]; old.gone = true; S.world.destroyBody(old.body); }
     return part;
   }
@@ -1529,6 +1600,7 @@
       say(S, `${R.name}: ${nm} bent ${Math.round(Math.abs(kk.th) * 57)}°` + (part.key === 'blade' ? ', it wobbles' : part.key === 'spear' ? ', the tip points off to the side' : '') + (kk.why ? ' (at the crack)' : ''), atk ? atk.id : R.id, true); }
     const weakHere = (part.cracks || []).some(c => Math.abs(c.o[ax] - kk.s) < 0.05) || (part.grooves || []).some(g => Math.abs((ax === 0 ? g.x : g.y) - kk.s) < 0.05 && g.depth > 0.006);
     if ((Math.abs(kk.th) >= KINK.snap && weakHere) || Math.abs(kk.th) >= KINK.max) { // bent too far, or bent hard where it was already weak: it snaps there
+      if (R.fo && !R.fo.off && !R.fo.keep && foDef(R).watch && foDef(R).watch(R) === part) { foPop(S, R, { src: atk, cause: h.cause }, true); return; } // T67: it snaps the way its breakaway piece says
       const pc = wSplit(S, R, part, ax === 0 ? kk.s : 0, ax === 0 ? 0 : kk.s, ax === 0 ? 1 : 0, ax === 0 ? 0 : 1, 'near', (part.key === 'blade' ? 'Spinner bar' : part.label) + ' tip');
       if (pc) { part.kinkSum = 0; cxCount(S, R, 'snap'); const q = pc.body.getPosition(); callout(S, 'SNAPPED!', q.x, q.y, true); say(S, `${R.name}: ${nm} snaps where it was bent`, atk ? atk.id : R.id, true); }
     }
@@ -1592,6 +1664,7 @@
       for (const [u, o, fu, fo] of [[ua, ub, b.fa, b.fb], [ub, ua, b.fb, b.fa]]) {
         if (u.disc) discHit(S, u, o, fu, fo);
         if (u.shot) shotHit(S, u.shot, o);
+        if (u.part && u.part.fo) foTouch(S, u, o); // T67: a loose breakaway piece bumped
         if (u.part && u.part.attached && u.part.key === 'glove' && u.part.robot.punching > 0 && o.part && o.part.attached && o.part.robot !== u.part.robot) punchHit(S, u.part.robot, o.part);
         if (u.drone && u.drone.alive && !u.drone.H.physical && o.part && o.part.attached && o.part.kind === 'weapon' && o.part.robot !== u.drone.owner) {
           const db = u.drone.body, dp = db.getPosition(), va = db.getLinearVelocity(), vb = o.part.body.getLinearVelocityFromWorldPoint(dp), rs = Math.hypot(vb.x - va.x, vb.y - va.y);
@@ -1631,6 +1704,15 @@
     const T = target.robot, e = R.vE, b = R.body, fwd = b.getWorldVector(V(1, 0)), mRatio = clamp(b.getMass() / T.body.getMass(), 0.5, 1.6);
     const dk = target.key === 'wedge' || target.key === 'flipper' || target.key === 'lifter' ? 0.6 : 1; // low plates get under the disc
     const imp = 55 * e * mRatio * dk;
+    if (R.foThrow) { // T71b: the disc has tipped over: it throws the robot sideways and spins it, and twists Vertigo the other way; no lift
+      const Fv = FLYOFF.Vertigo, sd = R.foThrow, lat = b.getWorldVector(V(0, sd)), kx = lat.x * Fv.side + fwd.x * Fv.fwd, ky = lat.y * Fv.side + fwd.y * Fv.fwd;
+      knock(T, kx * imp, ky * imp); T.body.applyAngularImpulse(sd * Fv.spin * e * clamp(T.body.getMass() / 100, 0.5, 1.5), true); launch(S, T, 0.08 * dk, R); T.flipChance = Math.min(T.flipChance || 0, 0.05);
+      b.applyLinearImpulse(V(-kx * imp * 0.45, -ky * imp * 0.45), b.getWorldCenter(), true); b.applyAngularImpulse(-sd * 6 * e, true);
+      const p = target.body.getWorldCenter(), lp = target.body.getLocalPoint(p);
+      hit(S, target, 36 * e * dk, { src: R, cause: 'vdisc', lp: [lp.x, lp.y], blp: target.body === T.body ? [lp.x, lp.y] : null, x: p.x, y: p.y, dir: [kx, ky], pen: 1.3 });
+      R.vE -= 0.85; R.cool = 0.3; S.fx.push({ type: 'spark', x: p.x, y: p.y, power: 55 }); foEv(R, 'swipe'); if (e > 0.6) callout(S, 'SIDESWIPE!', p.x, p.y, true);
+      return;
+    }
     knock(T, fwd.x * imp, fwd.y * imp); T.body.applyAngularImpulse((S.rng() - 0.5) * 40 * e, true);
     launch(S, T, (0.3 + 0.5 * e * mRatio) * dk, R); T.flipChance = Math.max(T.flipChance || 0, 0.35 + 0.4 * e);
     b.applyLinearImpulse(V(-fwd.x * imp * 0.6, -fwd.y * imp * 0.6), b.getWorldCenter(), true); launch(S, R, 0.1 + 0.15 * e, null);
@@ -1696,6 +1778,7 @@
     const nim = R.spec.chip && (R.spec.lv || 0) <= ARC.chipNim.maxLv ? ARC.chipNim : null;
     const Fw = (nim ? nim.f : 1) * R.C.force * mot.f * (R.wedgeBoost || 1) * (n === 4 ? 1.25 : 1) * (trk ? 1.45 : 1) * (legs ? 1.35 : 1) / n * (R.nitro > 0 ? 1.6 : 1) * (R.rage > 0 ? 1.2 : 1) * (R.boostK || 1) * (R.underT > 0 ? CXK.underPush : 1);
     let vmax = R.C.vmax * Math.sqrt(R.massStart / m) ** 0.5 * (R.nitro > 0 ? 1.5 : 1) * (trk ? 0.84 : dk === 'boost' ? 1.08 : omni ? 0.95 : legs ? 0.8 : 1) * (R.boostK > 1 ? 1.15 : 1) * (nim ? nim.v : 1);
+    if (R.foLegs) vmax *= FLYOFF.Tarantula.slow[Math.min(3, R.foLegs)]; // T69: legs lost: limps, circles, drags
     // oil: robots in a puddle lose most of their grip and start to spin
     let oiled = false;
     if (S.oils.length && R.airborne <= 0) { const pp = b.getPosition(); for (const o of S.oils) if (Math.hypot(pp.x - o.x, pp.y - o.y) < o.r + 0.1) { oiled = true; break; } }
@@ -1740,6 +1823,7 @@
         if (bent) F *= 1 + 0.6 * Math.sin(s.spin * 1.0);
         if (s.tangled > 0) { s.tangled -= DT; F *= trk ? 0.45 : 0.1; } // a bola wrapped round it (tracks shrug a cord off better)
         if (legs) F *= 0.75 + 0.5 * Math.max(0, Math.sin(s.spin * 0.7 + (s.tri ? Math.PI : 0))); // tripod gait
+        if (R.foLegs) F *= 0.55 + 0.45 * Math.abs(Math.sin(s.spin * 0.35)); // T69: a leg gone: the gait limps
         const tmax = mu * load * 1.15 * fwdK;
         s.slip = Math.abs(F) > tmax ? 1 : 0;
         F = clamp(F, -tmax, tmax);
@@ -1843,6 +1927,8 @@
       if ((w === 'crusher' && R.grab) || (w === 'clapper' && R.clampT > 0) || (w === 'lifter' && R.carry)) { tx = p.x + hx / hl * 2; ty = p.y + hy / hl * 2; }
     }
     if (L4W[w] && L4W[w].think) { const o4 = L4W[w].think(S, R, { E, ep, ev, dist, dx, dy, ok }); if (o4) { tx = o4.tx; ty = o4.ty; if (o4.speed != null) speed = o4.speed; } }
+    if (R.foWhip && ok && E.alive) { const rr = 0.4 + FLYOFF.Mauler.whipL + E.hl * 0.5; if (dist < rr + 1.2) { [tx, ty] = orbitPt(rr); speed = 1; if (dist < rr - 0.2) R.kiting = 0.2; } } // T71b: Mauler's whip: hang back at whip range and lash
+    if (R.foOne && ok && E.alive && dist < 2.6) { const lat = b.getWorldVector(V(0, 1)), k = R.hw * FLYOFF.Mincer.crab * R.foOne; tx -= lat.x * k; ty -= lat.y * k; } // T71a: one grinder left: come in crabwise, the good grinder first
     // kiter chip on a melee robot: hit and run
     if (R.kiteCd > 0) R.kiteCd -= DT;
     if (R.proc === 'kiter' && melee && E.alive && ok) {
@@ -1968,6 +2054,7 @@
     } else R.stuckT = Math.max(0, R.stuckT - DT * 0.5);
     // thwack tail: spin on the spot when the enemy is in reach of the tail
     if (!pil && w === 'tail' && weaponOk(R) && E.alive && dist < R.hl + R.tailLen + E.hl + 0.8 && !(R.unstick > 0)) { const rel2 = wrap(Math.atan2(dy, dx) - a), fc = 0.45 * Math.cos(rel2) * (dist > R.hl + R.tailLen * 0.7 + E.hl ? 1 : -0.4); L = clamp(R.orbit * 0.85 + fc, -1, 1); Rr = clamp(-R.orbit * 0.85 + fc, -1, 1); R.thwack = 0.2; } // spin, and creep towards the enemy (back off when it is inside the tail)
+    if (!pil && R.foSting && weaponOk(R) && E.alive && !(R.unstick > 0)) { const eb = wrap(Math.atan2(dy, dx) - a - Math.PI), tn = clamp(eb * 2.2, -1, 1), fw = -clamp(1 - Math.abs(eb) / 1.1, -0.2, 1); L = clamp(fw + tn, -1, 1); Rr = clamp(fw - tn, -1, 1); } // T71b: no tail: back into the robot, stinger first
     if (L4W[w] && L4W[w].drive && !(R.unstick > 0) && !pil) { const o4 = L4W[w].drive(S, R, { E, dist, dx, dy, ok: weaponOk(R) }); if (o4) { L = o4[0]; Rr = o4[1]; } }
     if (R.fleeT > 0) { R.fleeT -= DT; L = Rr = R.flee; R.ctl.S = 0; } // the House Robot's mallet is coming down here: full throttle straight out
     else if (R.awayT > 0) { R.awayT -= DT; let e = wrap(Math.atan2(R.away[1], R.away[0]) - a), dir = 1; if (Math.abs(e) > Math.PI / 2) { e = wrap(e + Math.PI); dir = -1; } const tn = clamp(e * 2.2, -1, 1), fw = clamp(1.2 - Math.abs(e) / 1.2, 0, 1) * dir; L = clamp(fw + tn, -1, 1); Rr = clamp(fw - tn, -1, 1); R.ctl.S = 0; } // right next to the House Robot: get out
@@ -2045,7 +2132,7 @@
       const kit = R.spec && (R.spec.fromParts || []).includes('repair'), quiet = S.t - R.lastHurt > (kit && ARC.pk.repairWait != null ? ARC.pk.repairWait : 1.5);
       const rk = quiet ? 1 : kit ? (ARC.pk.repairFire || 0) : 0;
       R.healing = rk > 0 && f < 1;
-      if (R.healing) { const c = R.chassis, hk = pkR('repair', R) * rk, c0 = c.hp; c.hp = Math.min(c.maxHp, c.hp + 4 * hk * DT); for (const q of R.internals) if (q.hp > 0) q.hp = Math.min(q.maxHp, q.hp + 1 * hk * DT); for (const q of R.parts) if (q.attached && q.hp > 0 && q !== c) q.hp = Math.min(q.maxHp, q.hp + 1.5 * hk * DT);
+      if (R.healing) { const c = R.chassis, hk = pkR('repair', R) * rk, c0 = c.hp; c.hp = Math.min(c.maxHp, c.hp + 4 * hk * DT); for (const q of R.internals) if (q.hp > 0) q.hp = Math.min(q.maxHp, q.hp + 1 * hk * DT); for (const q of R.parts) if (q.attached && q.hp > 0 && q !== c) q.hp = Math.min(q.maxHp, q.hp + 1.5 * hk * DT); if (R.fo && !R.fo.done && !R.fo.keep) R.fo.pool = Math.min(R.fo.max, R.fo.pool + 1.5 * hk * DT); // T73: and the piece that may fly off, like a part (one that is off stays off)
         if (kit && ARC.pk.repairScore) R.stats.healed = (R.stats.healed || 0) + (c.hp - c0); }   // T49 (d): what the kit card repairs, for the judges
       if (kit && rk > 0 && (ARC.pk.repairFix || ARC.pk.repairWear)) kitExtra(S, R, rk);   // T49 (b), (c): off on main
     }
@@ -2191,6 +2278,13 @@
       if (tgt && tgt.robot.airborne <= 0 && tgt.robot.alive) {
         const T = tgt.robot;
         if (tgt.key === 'blade' && T.bladeW > 25 || tgt.key === 'drum' && T.drumE > 0.4 || tgt.key === 'vdisc' && T.vE > 0.4) { R.cool = 0.8; return; } // spinning weapons knock the forks away
+        if (R.foFlick) { // T71a: no counterweight: it can't hold a robot up, it flicks it off the forks at once (or nose-dives under a heavy one)
+          const q = front(0.2, 0), def = FLYOFF.Forklift;
+          if (T.body.getMass() > b.getMass() * def.heavyK) { R.lifted = Math.max(R.lifted, 0.45); T.lifted = Math.max(T.lifted, 0.2); R.cool = 1.3; foEv(R, 'nosedive'); callout(S, 'NOSE DIVE!', q.x, q.y, false); return; }
+          const m = clamp(b.getMass() / T.body.getMass(), 0.6, 1.4); knock(T, fwd.x * def.flickK * m, fwd.y * def.flickK * m); T.body.applyAngularImpulse((S.rng() - 0.5) * 24, true);
+          launch(S, T, 0.3, R); T.flipChance = 0.35; R.lifted = Math.max(R.lifted, 0.15); R.cool = 1.1;
+          hit(S, tgt, 8, { src: R, cause: 'flick', x: q.x, y: q.y, lp: [0, 0] }); foEv(R, 'flick'); callout(S, 'FLICK!', q.x, q.y, false); return;
+        }
         if (T.body.getMass() > b.getMass() * 1.35) { T.lifted = Math.max(T.lifted, 0.5); R.cool = 1.2; return; } // too heavy: only lifts a corner
         const q = front(0.2, 0), joint = S.world.createJoint(pl.WeldJoint({ frequencyHz: 5, dampingRatio: 0.7 }, b, T.body, q));
         R.carry = { robot: T, joint, t: 2.4 }; T.lifted = 0.5;
@@ -2210,6 +2304,23 @@
     if (w === 'sweeper') {
       const J = R.swjoint; if (!J) return;
       const a = J.getJointAngle(), on = ok && mf0 > 0;
+      if (R.foBat) { // T71a: the blade is gone: a bare pole. No wiping: wait until a robot is in reach, then one hard swat that knocks it away spinning
+        const def = FLYOFF.Scythe, q = R.sweep;
+        if (R.swingT > 0) { R.swingT -= DT; J.setMotorSpeed(R.armSide * 26 * mf0 * Math.min(1, pw)); J.setMaxMotorTorque(on ? 300 * jk * Math.min(1, pw) : 2);
+          if (on && !R.swatted) for (let ce = q.body.getContactList(); ce; ce = ce.next) { const c = ce.contact; if (!c.isTouching()) continue;
+            const fo = c.getFixtureA().getBody() === q.body ? c.getFixtureB() : c.getFixtureA(), u = fo.getUserData() || {}; if (!u.part || !u.part.attached || u.part.robot === R || !u.part.robot.alive) continue;
+            const T = u.part.robot, pa = q.body.getAngle(), m = clamp(b.getMass() / T.body.getMass(), 0.6, 1.4), k = def.swat * m * ARC.knock, wm = c.getWorldManifold(null), cp = wm && wm.points.length ? wm.points[0] : T.body.getPosition();
+            knock(T, -Math.sin(pa) * R.armSide * k, Math.cos(pa) * R.armSide * k, cp); T.body.applyAngularImpulse(R.armSide * def.spinImp * m, true);
+            const lp = u.part.body.getLocalPoint(cp); hit(S, u.part, def.dmg * Math.min(1, pw), { src: R, cause: 'swat', pen: 1.2, lp: [lp.x, lp.y], blp: u.part.body === T.body ? [lp.x, lp.y] : null, x: cp.x, y: cp.y });
+            R.swatted = true; foEv(R, 'swat'); callout(S, 'SWAT!', cp.x, cp.y, false); break; }
+          if (R.armSide * a > 1.5) R.swingT = 0;
+          return; }
+        J.setMotorSpeed(R.armSide * 1.5); J.setMaxMotorTorque(on ? 14 : 1);
+        if (!on || R.cool > 0 || !E.alive) return;
+        const pv = b.getWorldPoint(V(R.hl + 0.04, 0)), ep2 = E.body.getPosition(), lx = ep2.x - pv.x, ly = ep2.y - pv.y, d2 = Math.hypot(lx, ly), rel = wrap(Math.atan2(ly, lx) - b.getAngle());
+        if (d2 < 0.4 + E.hl + 0.15 && Math.abs(rel) < 1.5) { R.armSide = -R.armSide; R.swingT = 0.45; R.cool = def.cool; R.swatted = false; }
+        return;
+      }
       if (R.swingT > 0) { // swinging across to the other side
         R.swingT -= DT; J.setMotorSpeed(R.armSide * 22 * mf0 * Math.min(1, pw) * (R.rage > 0 ? 1.2 : 1)); J.setMaxMotorTorque(on ? 220 * jk * Math.min(1, pw) : 2);
         if (R.armSide * a > 1.5) R.swingT = 0;
@@ -2248,6 +2359,25 @@
     }
     if (w === 'clapper') {
       const on = ok && mf0 > 0, P = Math.min(1, pw);
+      if (R.foSlap) { // T71b: a timing gear is gone: the arms slap one after the other (no squeeze, no hold), batting the robot between them
+        const sl = R.foSlap, Fp = FLYOFF.Pincher;
+        for (const q of R.claps) { if (!q.joint) continue; const inw = -q.side, act = sl.t > 0 && q.side === sl.side;
+          if (act) { q.joint.setMotorSpeed(inw * 16); q.joint.setMaxMotorTorque(on ? 130 * jk * P : 2); } else { q.joint.setMotorSpeed(-inw * 6); q.joint.setMaxMotorTorque(25); } }
+        if (sl.t > 0) { sl.t -= DT; const q = R.claps.find(x => x.side === sl.side);
+          if (on && !sl.hit && q && q.attached) for (let ce = q.body.getContactList(); ce; ce = ce.next) { const c = ce.contact; if (!c.isTouching()) continue;
+            const fo = c.getFixtureA().getBody() === q.body ? c.getFixtureB() : c.getFixtureA(), u = fo.getUserData() || {}; if (!u.part || !u.part.attached || u.part.robot === R || !u.part.robot.alive) continue;
+            const wm = c.getWorldManifold(null); if (!wm || !wm.points.length) continue; const cp = wm.points[0], T = u.part.robot, lp = u.part.body.getLocalPoint(cp), lat = b.getWorldVector(V(0, -q.side)), m = clamp(b.getMass() / T.body.getMass(), 0.7, 1.4);
+            hit(S, u.part, Fp.slap * P, { src: R, cause: 'clapper', lp: [lp.x, lp.y], blp: u.part.body === T.body ? [lp.x, lp.y] : null, x: cp.x, y: cp.y, dir: [lat.x, lat.y], pen: 1.2 });
+            knock(T, lat.x * Fp.bat * m * ARC.knock, lat.y * Fp.bat * m * ARC.knock); T.body.applyAngularImpulse(-q.side * 12 * m, true);
+            sl.hit = true; S.fx.push({ type: 'punch', x: cp.x, y: cp.y, power: 18 }); callout(S, 'SLAP!', cp.x, cp.y, false); foEv(R, 'slap'); break; }
+          if (sl.t <= 0) { sl.cd = Fp.slapCd; sl.side = -sl.side; }
+          return; }
+        if (sl.cd > 0) { sl.cd -= DT; return; }
+        if (!on || !E.alive) return;
+        const pts = [front(0.18, 0), front(0.32, 0), front(0.3, R.hw * 0.5), front(0.3, -R.hw * 0.5), front(0.2, sl.side * R.hw * 0.8)];
+        if (pts.some(q => topPartAt(S, q.x, q.y, R))) { sl.t = Fp.slapT; sl.hit = false; }
+        return;
+      }
       for (const q of R.claps) {
         if (!q.joint) continue; const inw = -q.side;
         if (R.clampT > 0) { const slam = R.clampT > 1.6; q.joint.setMotorSpeed(inw * (slam ? 14 : 5)); q.joint.setMaxMotorTorque(on ? (slam ? 140 : 70) * jk * P : 2); }
@@ -2315,14 +2445,14 @@
       if (R.dash > 0) R.dash -= DT;
       if (!ok || R.cool > 0 || !E.alive) return;
       const ep2 = E.body.getPosition(), d2 = Math.hypot(ep2.x - pos.x, ep2.y - pos.y), er = Math.abs(wrap(Math.atan2(ep2.y - pos.y, ep2.x - pos.x) - b.getAngle()));
-      if (d2 > 1.0 && d2 < 2.8 && er < 0.18) { const m = b.getMass(); b.applyLinearImpulse(V(fwd.x * m * 3.2, fwd.y * m * 3.2), b.getWorldCenter(), true); R.dash = 0.6; R.cool = 2.6; S.fx.push({ type: 'dash', robot: R.id }); }
+      if (d2 > 1.0 && d2 < 2.8 && er < 0.18) { const m = b.getMass(); b.applyLinearImpulse(V(fwd.x * m * 3.2, fwd.y * m * 3.2), b.getWorldCenter(), true); R.dash = 0.6; R.cool = R.foBash ? FLYOFF.Hornet.lunge : 2.6; S.fx.push({ type: 'dash', robot: R.id }); }
       return;
     }
     if (w === 'spinner') {
       if (R.joint) {
         const mf = R.wmotor.hp > 0 ? (R.wmotor.hp / R.wmotor.maxHp < 0.4 ? 0.6 : 1) : 0;
         const target = ok ? R.bladeMax * mf * Math.min(1, pw) * (R.blade.state === 'bent' ? 0.8 : 1) : 0;
-        R.joint.setMotorSpeed(target); R.joint.setMaxMotorTorque(ok ? 16 * jk * Math.min(1, pw) : 0.6);
+        R.joint.setMotorSpeed(target); R.joint.setMaxMotorTorque(ok ? 16 * jk * Math.min(1, pw) * (R.foLop ? FLYOFF.Buzzkill.torqueK : 1) : 0.6); // T72: the lopsided bar's motor works harder against the shaking
         R.bladeW = Math.abs(R.blade.body.getAngularVelocity() - b.getAngularVelocity());
         if (R.wmotor.hp > 0 && ok) R.wmotor.heat += 1.2 * DT;
         if (R.blade.state === 'bent' && R.bladeW > 10) { // imbalance shakes the robot
@@ -2340,10 +2470,11 @@
       const pts = [front(0.31, 0), front(0.31, R.hw * 0.6), front(0.31, -R.hw * 0.6)];
       const target = pts.map(q => topPartAt(S, q.x, q.y, R)).find(Boolean);
       if (target) {
-        const T = target.robot, m = clamp(R.body.getMass() / T.body.getMass(), 0.6, 1.5);
-        T.body.applyLinearImpulse(V(fwd.x * 68 * m, fwd.y * 68 * m), T.body.getWorldCenter(), true);
+        const T = target.robot, m = clamp(R.body.getMass() / T.body.getMass(), 0.6, 1.5), fk = R.fo && R.fo.off && foDef(R).flipK ? foDef(R).flipK(R) : 1; // T67: a bare flipper flips weaker
+        T.body.applyLinearImpulse(V(fwd.x * 68 * m * fk, fwd.y * 68 * m * fk), T.body.getWorldCenter(), true);
         T.body.applyAngularImpulse((S.rng() - 0.5) * 40, true);
-        launch(S, T, 0.55 + 0.4 * m * S.rng(), R);
+        launch(S, T, (0.55 + 0.4 * m * S.rng()) * fk, R);
+        if (R.fo && R.fo.off && foDef(R).flipped) foDef(R).flipped(S, R);
         const lp = target.body.getLocalPoint(pts[0]);
         hit(S, target, 6, { src: R, cause: 'flipper', lp: [lp.x, lp.y], x: pts[0].x, y: pts[0].y });
         R.gas--; R.cool = 2.2; R.flipAnim = 0.35;
@@ -2355,10 +2486,12 @@
       if (R.swing > 0) {
         R.swing -= DT;
         if (R.swing <= 0) { // the axe lands
-          const q = front(0.32 - Math.abs(R.armBend || 0) * 0.3, (R.armBend || 0) * 0.62), target = topPartAt(S, q.x, q.y, R);
+          const J = R.foJab ? FLYOFF.Thumper : null; // T71a: the axe head is gone: the jagged handle stabs, short and quick, through armour
+          const q = front((J ? J.reach : 0.32) - Math.abs(R.armBend || 0) * 0.3, (R.armBend || 0) * 0.62), target = topPartAt(S, q.x, q.y, R);
           if (target) {
             const lp = target.body.getLocalPoint(q);
-            hit(S, target, 34 * Math.min(1, pw), { src: R, cause: 'hammer', top: true, lp: [lp.x, lp.y], blp: target.body === target.robot.body ? [lp.x, lp.y] : null, x: q.x, y: q.y, pen: 1.4 });
+            if (J) { hit(S, target, J.dmg * Math.min(1, pw), { src: R, cause: 'jab', top: true, lp: [lp.x, lp.y], blp: target.body === target.robot.body ? [lp.x, lp.y] : null, x: q.x, y: q.y, pen: 1.9, ignoreThr: true }); foEv(R, 'jab'); }
+            else hit(S, target, 34 * Math.min(1, pw), { src: R, cause: 'hammer', top: true, lp: [lp.x, lp.y], blp: target.body === target.robot.body ? [lp.x, lp.y] : null, x: q.x, y: q.y, pen: 1.4 });
             target.robot.lifted = 0.3;
             if (S.wx.bend && R.arm.hp > 0 && (target.kind === 'chassis' || target.kind === 'armour')) { // a blow that lands off-centre on hard metal wrenches the handle sideways
               const was = R.armBend || 0, dir = was ? Math.sign(was) : (S.rng() < 0.5 ? -1 : 1), add = (0.012 + S.rng() * 0.03) * Math.min(1, pw) * (target.kind === 'armour' && target.bumper === 'rubber' ? 0.3 : 1);
@@ -2367,13 +2500,13 @@
             }
             S.fx.push({ type: 'spark', x: q.x, y: q.y, power: 50 });
           } else S.fx.push({ type: 'thud', x: q.x, y: q.y });
-          R.cool = 1.0; R.recover = 0.6;
+          R.cool = J ? J.coolT : 1.0; R.recover = J ? J.recT : 0.6;
         }
         return;
       }
       if (R.recover > 0) { R.recover -= DT; return; }
       if (!ok || R.cool > 0) return;
-      const q = front(0.32, 0); if (topPartAt(S, q.x, q.y, R)) { R.swing = 0.2; }
+      const q = front(R.foJab ? FLYOFF.Thumper.reach : 0.32, 0); if (topPartAt(S, q.x, q.y, R)) { R.swing = R.foJab ? FLYOFF.Thumper.swingT : 0.2; }
       return;
     }
     if (w === 'crusher') {
@@ -2382,9 +2515,9 @@
         const q = front(0.3, 0), target = topPartAt(S, q.x, q.y, R);
         if (ok && target && target.robot === g.robot) {
           const lp = target.body.getLocalPoint(q);
-          hit(S, target, 36 * DT * Math.min(1, pw), { src: R, cause: 'crusher', top: true, lp: [lp.x, lp.y], blp: target.body === target.robot.body ? [lp.x, lp.y] : null, x: q.x, y: q.y, pen: 1.5, ignoreThr: true });
+          hit(S, target, 36 * DT * Math.min(1, pw) * (R.foLeak ? FLYOFF.Snapjaw.crushK : 1), { src: R, cause: 'crusher', top: true, lp: [lp.x, lp.y], blp: target.body === target.robot.body ? [lp.x, lp.y] : null, x: q.x, y: q.y, pen: 1.5, ignoreThr: true });
         }
-        if (g.t <= 0 || !ok || !g.robot.alive && g.t < 1.5) { if (g.joint) S.world.destroyJoint(g.joint); R.grab = null; R.cool = 1.8; }
+        if (g.t <= 0 || !ok || !g.robot.alive && g.t < 1.5) { if (g.joint) S.world.destroyJoint(g.joint); R.grab = null; R.cool = R.foLeak ? FLYOFF.Snapjaw.cool : 1.8; }
         return;
       }
       if (!ok || R.cool > 0) return;
@@ -2394,8 +2527,9 @@
         if (target.key === 'drum' && target.robot.drumE > 0.3) { R.cool = 0.8; drumKick(S, target.robot, R.tool); return; }
         if (target.key === 'blade' && target.robot.bladeW > 25) { R.cool = 0.8; return; }
         const joint = S.world.createJoint(pl.WeldJoint({ frequencyHz: 6, dampingRatio: 0.7 }, b, target.robot.body, q));
-        R.grab = { robot: target.robot, joint, t: 2.6 };
-        say(S, `${R.name} grabs ${target.robot.name}'s ${target.label.toLowerCase()}`, R.id);
+        R.grab = { robot: target.robot, joint, t: R.foLeak ? FLYOFF.Snapjaw.hold : 2.6 };
+        if (R.foLeak) { foEv(R, 'chomp'); if (S.t - (R.chompCall || -9) > 2) { R.chompCall = S.t; callout(S, 'CHOMP!', q.x, q.y, false); } } // T71a: no pressure: a short bite, then let go
+        else say(S, `${R.name} grabs ${target.robot.name}'s ${target.label.toLowerCase()}`, R.id);
       }
       return;
     }
@@ -2547,7 +2681,8 @@
   function tethers(S) {
     for (const R of S.robots) {
       const T = R.tether; if (!T) continue;
-      T.t += DT; T.len = Math.max(0.9, T.len - (T.t < 1.2 ? 2.6 : 0.4) * DT); T.joint.setMaxLength(T.len);
+      T.t += DT; T.len = Math.max(0.9, T.len - (T.t < 1.2 ? 2.6 : 0.4) * (R.foReel || 1) * DT); T.joint.setMaxLength(T.len);
+      if (R.foCut && foRopeCut(S, R, T)) continue; // T68: the hull split, the rope runs bare: a spinning weapon or a saw cuts it
       const V0 = T.robot; V0.lifted = Math.max(V0.lifted, 0.12); V0.thrownBy = R;
       const vv = V0.body.getLinearVelocity(); if (Math.hypot(vv.x, vv.y) > 2.2) V0.airborne = Math.max(V0.airborne, 0.04);
       let fl = 0; if (T.t > 0.05) { try { const f = T.joint.getReactionForce(1 / DT); fl = Math.hypot(f.x, f.y) || 0; } catch (e) { fl = 0; } }
@@ -2976,6 +3111,7 @@
       hit(S, bit, 11 * DT * P, { src: R, cause: 'auger', lp: [lp.x, lp.y], blp: bit.body === T.body ? [lp.x, lp.y] : null, x: cp0.x, y: cp0.y, ignoreThr: true, pen: 0.9 });
       if (S.step % 3 === 0) S.fx.push({ type: 'spark', x: cp0.x, y: cp0.y, power: 12 });
       st.bite += DT;
+      if (R.foSmooth) { bit.heat += FLYOFF.Corkscrew.heatK * DT; T.lastHeater = R; foEv(R, 'rubS', DT); return; } // T71b: the smooth bar can't screw in: it rubs, and the part gets hot
       const grip = bit.body === T.body && bit.kind !== 'wheel' && bit.bumper !== 'rubber' && bit.bumper !== 'fibre' && T.airborne <= 0 && !(T.quantumT > 0);
       if (st.bite > 0.8 && grip && !R.grab) {
         const joint = S.world.createJoint(pl.WeldJoint({ frequencyHz: 6, dampingRatio: 0.7 }, R.auger.body, T.body, cp0));
@@ -2984,7 +3120,7 @@
         callout(S, 'DRILLED!', cp0.x, cp0.y, true); say(S, `${R.name}'s drill bites into ${T.name}'s ${bit.label.toLowerCase()} and anchors`, R.id, true);
       }
     },
-    think(S, R, c) { return R.grab ? l4Drag(S, R, c.ep) : null; },
+    think(S, R, c) { return R.grab || (R.foSmooth && R.l4.bite > 0) ? l4Drag(S, R, c.ep) : null; }, // (T71b: the smooth bar pins the robot on the wall)
   };
 
   // ---------------- HYDRA: a three-segment strike arm on a turret ring. Folded flat on top, it unfolds over the enemy's weapon onto its lid ----------------
@@ -3024,7 +3160,7 @@
             T.lifted = Math.max(T.lifted, 0.25); if (tp.body === T.body) T.stun = Math.max(T.stun, 0.3); // a blow on the lid dazes the electronics for a moment
             S.fx.push({ type: 'spark', x: hp.x, y: hp.y, power: 50 }); S.fx.push({ type: 'punch', x: hp.x, y: hp.y, power: 26 });
           } else S.fx.push({ type: 'thud', x: hp.x, y: hp.y, power: 0.4 });
-          st.mode = 'recover'; st.t = 0.36; R.cool = 0.95;
+          st.mode = 'recover'; st.t = 0.36; R.cool = 0.95 * (R.foBite || 1); // (T69: fewer heads, fewer bites)
         }
       } else if (st.mode === 'recover') { st.t -= DT; gain = 12; tq = [160, 110, 50]; if (st.t <= 0) { st.mode = 'fold'; st.busy = false; } }
       for (let i = 0; i < 3; i++) if (A[i].attached && A[i].joint) jointTo(A[i].joint, pose[i], gain, on ? tq[i] : 3, 40);
@@ -3059,10 +3195,17 @@
       if (R.armAnim > 0) R.armAnim -= DT;
       if (R.carry) {
         const g = R.carry, T = g.robot; g.t -= DT; T.lifted = Math.max(T.lifted, 0.12); R.fx.charge = 1 - Math.max(0, g.t) / g.T; R.l4.busy = true;
-        if (g.t <= 0 || !on || !T.alive) {
+        const wallHit = R.foBarrow && T.alive && g.T - g.t > 0.25 && (() => { const tp = T.body.getPosition(), lx = HALF - S.sq.x, ly = HALF - S.sq.y; return Math.min(lx - Math.abs(tp.x), ly - Math.abs(tp.y)) < T.hl + 0.12 || weldForce(g.joint) > 7000; })(); // T71c: the wheelbarrow reached the wall
+        if (g.t <= 0 || !on || !T.alive || wallHit) {
           if (g.joint) S.world.destroyJoint(g.joint); R.carry = null; R.cool = 1.8; R.l4.busy = false;
-          if (on && T.alive) {
+          if (on && T.alive && R.foBarrow) { // T71c: no arm: DUMPED. Tipped off the scoops into the wall, as hard as it was going
+            const Fb = FLYOFF.Trebuchet, v = b.getLinearVelocity(), sp2 = Math.max(0, v.x * fwd.x + v.y * fwd.y), m = clamp(b.getMass() / T.body.getMass(), 0.7, 1.3), tp = T.body.getPosition();
+            knock(T, fwd.x * Fb.shove * m * ARC.knock, fwd.y * Fb.shove * m * ARC.knock); T.body.applyAngularImpulse((S.rng() - 0.5) * 20, true); launch(S, T, 0.3, R); T.flipChance = 0.45;
+            hit(S, T.chassis, (Fb.dmg0 + Fb.dmgV * sp2) * (wallHit ? Fb.wallK : 1) * Math.min(1, c.pw), { src: R, cause: 'barrow', x: tp.x, y: tp.y, lp: [0, 0], blp: [0, 0], pen: 1.1 });
+            S.fx.push({ type: 'punch', x: tp.x, y: tp.y, power: 20 }); callout(S, wallHit ? 'DUMPED!' : 'TIPPED OUT!', tp.x, tp.y, true); foEv(R, wallHit ? 'dumpWall' : 'dump');
+          } else if (on && T.alive) {
             if (R.gas > 0 && R.tarm.hp > 0) { // AIRMAIL: the arm swings over and throws it over the robot's back
+              if (R.fo) foWear(S, R, FLYOFF.Trebuchet.throwWear, { cause: 'treb' }); // T71c: every throw strains the arm
               const m = T.body.getMass(), v0 = b.getLinearVelocity(), k2 = clamp(b.getMass() / m, 0.75, 1.3) * Math.min(1, c.pw);
               T.body.setLinearVelocity(V(v0.x, v0.y)); T.body.applyLinearImpulse(V(-fwd.x * m * 3.4 * k2, -fwd.y * m * 3.4 * k2), T.body.getWorldCenter(), true);
               T.body.setAngularVelocity((S.rng() - 0.5) * 9);
@@ -3087,13 +3230,14 @@
         if (spinningPart(tgt)) { R.cool = 0.8; return; }
         if (T.body.getMass() > b.getMass() * 1.35) { T.lifted = Math.max(T.lifted, 0.5); R.cool = 1.2; return; }
         const q = l4front(R, 0.2, 0), joint = S.world.createJoint(pl.WeldJoint({ frequencyHz: 5, dampingRatio: 0.7 }, b, T.body, q));
-        R.carry = { robot: T, joint, t: 0.55, T: 0.55 }; T.lifted = 0.5;
+        const cT = R.foBarrow ? FLYOFF.Trebuchet.carryT : 0.55; R.carry = { robot: T, joint, t: cT, T: cT }; T.lifted = 0.5; // (T71c: the wheelbarrow carries it longer)
         hit(S, tgt, 5, { src: R, cause: 'treb', x: q.x, y: q.y, lp: [0, 0] });
         callout(S, 'SCOOPED!', q.x, q.y, false);
       }
     },
     think(S, R, c) { // while charging: turn the back towards the nearest wall, so the throw goes into it
       if (!R.carry) return null;
+      if (R.foBarrow) { const tp = R.carry.robot.body.getPosition(), hz = nearestHazard(S, tp.x, tp.y); return { tx: hz[0], ty: hz[1], speed: 1 }; } // T71c: run it into the nearest wall
       const p = R.body.getPosition(), hz = nearestHazard(S, p.x, p.y), hx = hz[0] - p.x, hy = hz[1] - p.y, hl = Math.hypot(hx, hy) || 1;
       return { tx: p.x - hx / hl * 2, ty: p.y - hy / hl * 2, speed: 0.6 };
     },
@@ -3123,8 +3267,10 @@
       const base = V(st.base[0], st.base[1]);
       let pose = ANG.stow, gain = 9, tq = [40, 20];
       if (st.cd > 0) st.cd -= DT;
-      const rearW = E.alive ? E.body.getWorldPoint(V(-E.hl * 0.85, 0)) : null, rl = rearW ? b.getLocalPoint(rearW) : null, rx = rl ? rl.x - base.x : 0, ry = rl ? rl.y - base.y : 0, rd = Math.hypot(rx, ry);
-      if (st.mode === 'stow' && on && armOk && st.cd <= 0 && E.alive && R.drumE > 0.4 && rd < ANG.L1 + ANG.L2 - 0.02 && rd > 0.2) { st.mode = 'reach'; st.t = 0.28; st.busy = true; }
+      let rearW = E.alive ? E.body.getWorldPoint(V(-E.hl * 0.85, 0)) : null;
+      if (R.foTrawl && E.alive) { const bw = b.getWorldPoint(base), ec = E.body.getPosition(), ux = bw.x - ec.x, uy = bw.y - ec.y, ul = Math.hypot(ux, uy) || 1; rearW = V(ec.x + ux / ul * E.hl * 0.8, ec.y + uy / ul * E.hl * 0.8); } // T71b: no reel: it gaffs the nearest side, not only the back
+      const rl = rearW ? b.getLocalPoint(rearW) : null, rx = rl ? rl.x - base.x : 0, ry = rl ? rl.y - base.y : 0, rd = Math.hypot(rx, ry);
+      if (st.mode === 'stow' && on && armOk && st.cd <= 0 && E.alive && (R.drumE > 0.4 || R.foTrawl) && rd < ANG.L1 + ANG.L2 - 0.02 && rd > 0.2) { st.mode = 'reach'; st.t = 0.28; st.busy = true; }
       if (st.mode === 'reach') {
         st.t -= DT; const [q1, q2] = ik2(rx, ry, ANG.L1, ANG.L2, 1); pose = [q1, q2]; gain = 26; tq = [220 * P, 110 * P];
         const tip = A[1].body.getWorldPoint(V(0.15, -0.05));
@@ -3133,13 +3279,15 @@
           if (cand.length && armOk) {
             const pt = cand[0], T = pt.robot, joint = S.world.createJoint(pl.WeldJoint({ frequencyHz: 5, dampingRatio: 0.7 }, A[1].body, T.body, tip));
             R.grab = { robot: T, joint, t: 2 }; st.mode = 'hold'; st.t = 2.0; st.kickT = 0; st.hlp = T.body.getLocalPoint(tip);
+            if (R.foTrawl) { st.t = FLYOFF.Angler.holdT; foEv(R, 'trawl'); callout(S, 'TRAWLED!', tip.x, tip.y, true); } // T71b: no reel: it drags the robot off behind it
             callout(S, 'GAFFED!', tip.x, tip.y, true); say(S, `${R.name} hooks ${T.name}'s ${pt.label.toLowerCase()} and reels it in`, R.id, true);
           } else { st.mode = 'back'; st.t = 0.45; st.cd = 1.2; }
         }
       } else if (st.mode === 'hold') {
         const g = R.grab, T = g.robot; st.t -= DT; gain = 3; tq = [6, 4];
         const hpw = T.body.getWorldPoint(V(st.hlp.x, st.hlp.y)), dp = l4front(R, 0.22, 0), dx = dp.x - hpw.x, dy = dp.y - hpw.y, dd = Math.hypot(dx, dy) || 1, F = 950 * P;
-        if (on && dd > 0.15) { T.body.applyForce(V(dx / dd * F, dy / dd * F), hpw, true); b.applyForce(V(-dx / dd * F * 0.5, -dy / dd * F * 0.5), b.getWorldCenter(), true); }
+        if (R.foTrawl) { if (on) { hit(S, T.chassis, FLYOFF.Angler.scrape * DT * P, { src: R, cause: 'angler', lp: [st.hlp.x, st.hlp.y], blp: [st.hlp.x, st.hlp.y], x: hpw.x, y: hpw.y, ignoreThr: true, pen: 0.6 }); foEv(R, 'trawlS', DT); if (S.step % 5 === 0) S.fx.push({ type: 'spark', x: hpw.x, y: hpw.y, power: 8 }); } } // T71b: dragged along the floor, scraping
+        else if (on && dd > 0.15) { T.body.applyForce(V(dx / dd * F, dy / dd * F), hpw, true); b.applyForce(V(-dx / dd * F * 0.5, -dy / dd * F * 0.5), b.getWorldCenter(), true); }
         T.lifted = Math.max(T.lifted, 0.06);
         if (kicked) st.kickT = 0.12; if (st.kickT > 0) { st.kickT -= DT; if (st.kickT <= 0) st.t = 0; }
         const fl = weldForce(g.joint);
@@ -3151,6 +3299,7 @@
       for (let i = 0; i < 2; i++) if (A[i].attached && A[i].joint) jointTo(A[i].joint, pose[i], gain, on ? tq[i] : 2, 40);
     },
     think(S, R, c) {
+      if (R.grab && R.foTrawl) { const p = R.body.getPosition(), d = Math.hypot(p.x - c.ep.x, p.y - c.ep.y) || 1; return { tx: p.x + (p.x - c.ep.x) / d * 2.5, ty: p.y + (p.y - c.ep.y) / d * 2.5, speed: 1 }; } // T71b: drive off, trawling it
       if (R.grab) return { tx: c.ep.x, ty: c.ep.y, speed: 0.45 };
       // come in on the enemy's back quarter, hook side (left) first
       if (!c.E.alive || !c.ok || c.dist > 2.2) return null;
@@ -3185,14 +3334,14 @@
         for (const T of S.robots) {
           if (T === R || !T.alive || T.team === R.team || !MAGNETIC[T.bumper]) continue;
           const tp = T.body.getWorldCenter(), d = inCone(tp.x, tp.y, 1.7); if (!d) continue;
-          const F = 1100 * Math.sqrt(1 - d / 1.7) * P, ux = (C.x - tp.x) / d, uy = (C.y - tp.y) / d;
+          const F = 1100 * Math.sqrt(1 - d / 1.7) * P * (R.foPull || 1), ux = (C.x - tp.x) / d, uy = (C.y - tp.y) / d;
           T.body.applyForce(V(ux * F, uy * F), tp, true); b.applyForce(V(-ux * F * 0.55, -uy * F * 0.55), b.getWorldCenter(), true); T.magGrip = 0.1;
         }
         // loose steel gets sucked in and orbits the coil
         for (const d of S.debris) {
-          if (d.gone || d.attached || d.mag || st.cloud.length >= 8 || d.bumper === 'rubber' || d.bumper === 'fibre' || d.kind === 'chassis') continue;
+          if (d.gone || d.attached || d.mag || d.noMag || st.cloud.length >= 8 || d.bumper === 'rubber' || d.bumper === 'fibre' || d.kind === 'chassis') continue;
           const dp = d.body.getPosition(), dd = inCone(dp.x, dp.y, 1.7); if (!dd || d.body.getMass() > 6) continue;
-          if (dd < 0.5) { d.mag = R; st.cloud.push(d); } else d.body.applyForce(V((C.x - dp.x) / dd * 40, (C.y - dp.y) / dd * 40), dp, true);
+          if (dd < 0.5) { d.mag = R; st.cloud.push(d); } else d.body.applyForce(V((C.x - dp.x) / dd * 40 * (R.foPull || 1), (C.y - dp.y) / dd * 40 * (R.foPull || 1)), dp, true); // (T69: foPull, the bare core pulls weaker; noMag: copper wire)
         }
         for (const pr of S.projs) { if (pr.rocket || pr.harpoon || pr.owner === R || !pr.body) continue; const pp = pr.body.getPosition(), dd = inCone(pp.x, pp.y, 1.6); if (dd) pr.body.applyForce(V((C.x - pp.x) / dd * 7, (C.y - pp.y) / dd * 7), pp, true); }
         if (st.t <= 0) {
@@ -3260,7 +3409,7 @@
       const out = st.mode === 'out';
       R.fx.live = out ? 1 : 0; R.fx.reel = st.mode === 'reel' ? 1 : 0;
       st.rw = Math.abs(rot.getAngularVelocity() - b.getAngularVelocity()); R.fx.spin = st.rw / 20;
-      if (J) { J.setMotorSpeed(on && out ? 20 * P * (R.rage > 0 ? 1.15 : 1) : 0); J.setMaxMotorTorque(on && out ? 170 * c.jk * P : 30); if (on && out && R.wmotor.hp > 0) R.wmotor.heat += 0.8 * DT; }
+      if (J) { J.setMotorSpeed(on && out ? 20 * P * (R.rage > 0 ? 1.15 : 1) * (R.foSpin ? FLYOFF.Orbiter.spinK : 1) : 0); J.setMaxMotorTorque(on && out ? 170 * c.jk * P * (R.foSpin ? FLYOFF.Orbiter.torqueK : 1) : 30); if (on && out && R.wmotor.hp > 0) R.wmotor.heat += 0.8 * DT; }
       for (const q of live) {
         if (q.joint) { q.joint.setMotorSpeed(on && !st.docked ? q.side * 95 * P : 0); q.joint.setMaxMotorTorque(on ? 3 : 0.3); }
         q.spin = q.body.getAngularVelocity() - rot.getAngularVelocity();
@@ -3269,6 +3418,13 @@
         if (q.boom && st.mode === 'out' && weldForce(q.boom) > 12000) { const p = q.body.getPosition(), w0 = q.body.getAngularVelocity(); detach(S, q, [0, 0]); q.body.setAngularVelocity(w0); callout(S, 'SNAP!', p.x, p.y, true); say(S, `${R.name}: a boom snaps, the blade flies off on its own`, R.id, true); }
       }
       const threat = E.alive && BIGSPIN[E.spec.weapon] && readEnemy(S, R).spin > 0.7 && Math.sqrt(dist2(R, E)) < 1.6; // a big spinner coming: pull the blades in, take it on the hull
+      if (R.foSpin) { // T71c: the rotor lock is gone: it can't dock the blades any more. Always out on short (jammed) booms, always spinning
+        if (R.lock4) { S.world.destroyJoint(R.lock4); R.lock4 = null; } if (st.mode !== 'out') { st.mode = 'out'; st.ext = Math.min(st.ext || 0, FLYOFF.Orbiter.ext); }
+        st.ext = Math.min(FLYOFF.Orbiter.ext, st.ext + (st.rw > 6 ? 0.9 : 0.2) * DT); st.stall = st.rw < 3.5 && st.ext > 0.2 ? (st.stall || 0) + DT : 0;
+        if (st.stall > 0.7 && !(R.unstick > 0)) { R.unstick = 0.6; st.stall = 0; foEv(R, 'jam'); } // jammed against the robot: back off and spin up again
+        if (on) foEv(R, 'spinS', DT);
+        return;
+      }
       if (st.mode === 'docked') {
         st.t -= DT;
         if (on && st.t <= 0 && E.alive && Math.sqrt(dist2(R, E)) < 3.4 && Math.sqrt(dist2(R, E)) > R.r0 + E.hl + 0.25 && !threat && live.length) {
@@ -3293,7 +3449,7 @@
       const st = R.l4, p = R.body.getPosition(); if (!c.E.alive) return null;
       if (st.mode === 'reel') return { tx: p.x - c.dx / c.dist * 2, ty: p.y - c.dy / c.dist * 2, speed: 0.7 };
       if (st.mode === 'out') { // circle out of reach until the rotor is up to speed, then lean in with the ring
-        const cur = Math.atan2(p.y - c.ep.y, p.x - c.ep.x), up = st.rw > 13 && st.ext > 0.45, rr = up ? R.r0 + st.ext + c.E.hl * 0.6 : 2.4, goal = cur + R.orbit * (up ? 0.25 : 0.6);
+        const cur = Math.atan2(p.y - c.ep.y, p.x - c.ep.x), up = st.rw > 13 && st.ext > (R.foSpin ? FLYOFF.Orbiter.ext - 0.05 : 0.45), rr = up ? R.r0 + st.ext + c.E.hl * 0.6 : 2.4, goal = cur + R.orbit * (up ? 0.25 : 0.6);
         if (!up && c.dist < R.r0 + 0.6 + c.E.hl + 0.4) return { tx: p.x - c.dx / c.dist * 2, ty: p.y - c.dy / c.dist * 2, speed: 1 }; // too close to spin up: get out first
         return { tx: c.ep.x + Math.cos(goal) * rr, ty: c.ep.y + Math.sin(goal) * rr, speed: up ? 0.8 : 1 };
       }
@@ -3487,7 +3643,8 @@
           const ew = E.spec.weapon; let want = (FLIPME[ew] && R.gas > 0) ? 0 : I.chip || I.drones || I.crippled ? 1 : I.lid ? 2 : 1;
           if (!alive[want]) want = [0, 1, 2].filter(k2 => alive[k2]).sort((a2, b2) => (a2 === 1 ? -1 : 0) - (b2 === 1 ? -1 : 0))[0];
           const lidEvt = st.lidSeen && !I.lid; st.lidSeen = I.lid;
-          if (want != null && want !== st.want && (S.t - st.last > 6 || lidEvt)) { st.want = want; st.last = S.t; const p = b.getPosition(); callout(S, ['FLIPPER!', 'SAW!', 'AXE!'][want], p.x, p.y, false); say(S, `${R.name} reads ${E.name} and spins up its ${GMT[want]}`, R.id); }
+          if (R.foRandom) { if (S.t - st.last > 6) { const al = [0, 1, 2].filter(k2 => alive[k2]); st.last = S.t; if (al.length) { want = al[Math.floor(S.rng() * al.length)]; R.fo.picks = (R.fo.picks || 0) + 1; if (want !== st.want) { st.want = want; const p = b.getPosition(); callout(S, ['FLIPPER?!', 'SAW?!', 'AXE?!'][want], p.x, p.y, false); say(S, `${R.name} has no hat to think with: it grabs its ${GMT[want]} at random`, R.id); } } } } // T68: the hat is off, the brain picks blind
+          else if (want != null && want !== st.want && (S.t - st.last > 6 || lidEvt)) { st.want = want; st.last = S.t; const p = b.getPosition(); callout(S, ['FLIPPER!', 'SAW!', 'AXE!'][want], p.x, p.y, false); say(S, `${R.name} reads ${E.name} and spins up its ${GMT[want]}`, R.id); }
         }
       }
       if (st.think > 0) st.think -= DT;
@@ -3615,7 +3772,7 @@
       for (const q of R.pincers) if (q.joint) { const inw = -q.side; q.joint.setMotorSpeed(closing ? inw * (R.grab ? 4 : 12) : -inw * 4); q.joint.setMaxMotorTorque(on ? (closing ? 120 : 30) * c.jk * P : 2); }
       // the flamethrower: a short cone from the nose; at point blank on a held robot it is twice as hot
       st.flame = false;
-      if (on && R.nozzle.hp > 0 && E.alive) {
+      if (on && R.nozzle.hp > 0 && E.alive && !R.foTrail) { // (T71c: no fuel tanks, no flame at the nose)
         const ep = E.body.getPosition(), dx = ep.x - c.pos.x, dy = ep.y - c.pos.y, d = Math.hypot(dx, dy), rel = Math.abs(wrap(Math.atan2(dy, dx) - b.getAngle()));
         if (R.grab || (d < R.hl + E.hl + 1.0 && rel < 0.45)) {
           st.flame = true; const k2 = R.grab ? 2 : 1, mz = l4front(R, -0.05, 0), ta = b.getAngle();
@@ -3650,6 +3807,7 @@
       }
     },
     think(S, R, c) { rwRight(S, R, R.pincers.some(alivePart) && R.wmotor.hp > 0, 'pincers'); return R.grab ? { tx: c.ep.x, ty: c.ep.y, speed: 0.15 } : null; }, // holding: stay put and cook
+    drive(S, R, c) { if (!R.foTrail || !R.grab) return null; R.ctl.S = 0; const k = FLYOFF.Rotisserie.back, tw = Math.sin(S.t * 1.7) * 0.25; foEv(R, 'dragS', DT); return [-k + tw, -k - tw]; }, // T71c: no flame: back up, dragging it through the burning fuel trail
   };
   L4W.smith = {
     build(S, R, k) {
@@ -3663,7 +3821,7 @@
     },
     ok: R => R.hammerArm.hp > 0 && alivePart(R.tool),
     step(S, R, c) {
-      const st = R.l4, b = R.body, E = c.E, on = c.ok && c.mf0 > 0, P = Math.min(1, c.pw);
+      const st = R.l4, b = R.body, E = c.E, on = c.ok && c.mf0 > 0 && !(R.foPause > 0), P = Math.min(1, c.pw); // (T69: the bare forge overheated: it pauses)
       R.fx.grip = R.grab ? 1 : 0; R.fx.forge = Math.min(1, st.beats / 6);
       if (R.swing > 0) { R.swing -= DT; if (R.swing <= 0) { // the hammer lands
           const T0 = R.grab ? R.grab.robot : null, ah = T0 ? { q: T0.body.getWorldPoint(V(-0.05 * T0.hl, 0)) } : bodyAhead(S, R, [0.24, 0.34, 0.44]), q = ah ? ah.q : l4front(R, 0.24, 0), tp = ah ? topPartAt(S, q.x, q.y, R) : null; // on the anvil: straight on its lid
@@ -3780,7 +3938,7 @@
         else if (k2 >= 1) { // on the platter
           const tp = b.getWorldPoint(V(st.tableAt[0], st.tableAt[1])); q.body.setTransform(tp, q.body.getAngle());
           q.joint = S.world.createJoint(pl.RevoluteJoint({ enableMotor: true, motorSpeed: 0, maxMotorTorque: 10 }, b, q.body, tp)); q.state = 'table'; jukeFilter(q, true); for (let f = q.body.getFixtureList(); f; f = f.getNext()) f.setFriction(0.25); st.table = q; st.load = null; st.busy = false;
-          if (L0.floor) { callout(S, 'ENCORE!', tp.x, tp.y, false); say(S, `${R.name} picks a record back up`, R.id); }
+          if (L0.floor) { callout(S, 'ENCORE!', tp.x, tp.y, false); say(S, `${R.name} picks a record back up`, R.id); if (R.fo) R.fo.fetch = (R.fo.fetch || 0) + 1; }
         }
         return;
       }
@@ -3789,7 +3947,7 @@
       if (!st.table) {
         const top2 = stack[stack.length - 1];
         // pick one up off the floor (any record of its own that has spun down and lies within reach), else take the top of the stack
-        const pk = recs.find(q => q.state === 'floor' && !q.mag && Math.hypot(q.body.getPosition().x - b.getPosition().x, q.body.getPosition().y - b.getPosition().y) < R.hl + 0.7); // the loader reaches out 0.7 m
+        const pk = recs.find(q => q.state === 'floor' && !q.mag && Math.hypot(q.body.getPosition().x - b.getPosition().x, q.body.getPosition().y - b.getPosition().y) < R.hl + (R.foReach != null ? R.foReach : 0.7)); // the loader reaches out 0.7 m (T68: 0.25 m once its crate has tipped)
         if (pk) { const lp = b.getLocalPoint(pk.body.getPosition()); S.debris.splice(S.debris.indexOf(pk), 1); pk.attached = true; pk.state = 'load'; jukeFilter(pk, false); st.load = { q: pk, t: 0, from: [lp.x, lp.y], floor: true }; }
         else if (top2) { if (top2.joint) { S.world.destroyJoint(top2.joint); top2.joint = null; } top2.state = 'load'; top2.top = false; jukeFilter(top2, false); st.load = { q: top2, t: 0, from: st.stackAt.slice() }; }
         return;
@@ -3847,12 +4005,13 @@
       if (alivePart(R.gSaw) && R.gSaw.joint) { const sOn = c.ok && c.mf0 > 0; R.gSaw.joint.setMotorSpeed(sOn ? 110 * P : 0); R.gSaw.joint.setMaxMotorTorque(sOn ? 7 * c.jk * P : 0.4); R.gSaw.spin = R.gSaw.body.getAngularVelocity() - b.getAngularVelocity(); const sf = Math.min(1, Math.abs(R.gSaw.spin) / 110); if (sOn && sf > 0.25) grind(S, R, R.gSaw, sf, 18, 'gmsaw', 260); }
       // the launcher turret tracks the enemy (with a lead)
       if (E.alive) { const ep = E.body.getPosition(), ev = E.body.getLinearVelocity(), d0 = Math.hypot(ep.x - pos.x, ep.y - pos.y), ld = d0 / BOLA.v, want = Math.atan2(ep.y + ev.y * ld - pos.y, ep.x + ev.x * ld - pos.x), tr = 3 * DT * (c.jk < 1 ? 0.45 : 1); R.bolaA += clamp(wrap(want - R.bolaA), -tr, tr) + b.getAngularVelocity() * DT * 0.3; R.bolaErr = Math.abs(wrap(want - R.bolaA)); R.bolaD = d0; }
+      if (R.foFlick) { R.bolaA = b.getAngle(); if (E.alive) { const ep = E.body.getPosition(); R.bolaErr = Math.abs(wrap(Math.atan2(ep.y - pos.y, ep.x - pos.x) - R.bolaA)); } } // T71c: no turret: it can only flick bolas straight off its nose
       for (const Q of S.robots) if (Q.wmotor && Q.wmotor.bolaJam > 0) Q.wmotor.bolaJam -= DT / Math.max(1, S.robots.filter(X => X.spec.weapon === 'bola').length);
       const tiedE = E.alive && (E.slots.some(s => s.tangled > 0) || (E.wmotor && E.wmotor.bolaJam > 0));
       R.fx.ready = on && R.cool <= 0 ? 1 : 0; R.fx.tied = tiedE ? 1 : 0;
       for (const B of R.bolas) this.fly(S, R, B);
       R.bolas = R.bolas.filter(B => !B.done);
-      if (!on || R.cool > 0 || !E.alive || tiedE || R.bolas.length || R.bolaErr > 0.15 || R.bolaD < 1.1 || R.bolaD > 4.6) return;
+      if (!on || R.cool > 0 || !E.alive || tiedE || R.bolas.length || R.bolaErr > 0.15 || R.bolaD < 1.1 || R.bolaD > (R.foFlick ? FLYOFF.Gaucho.reach : 4.6)) return;
       // throw: two balls either side of the aim line, the pair spinning round its middle
       const dx = Math.cos(R.bolaA), dy = Math.sin(R.bolaA), px = -dy, py = dx, cx = pos.x + dx * 0.35, cy = pos.y + dy * 0.35, v = b.getLinearVelocity(), balls = [];
       for (const sg of [-1, 1]) {
@@ -3860,7 +4019,7 @@
         bb.createFixture({ shape: pl.Circle(BOLA.r), density: BOLA.mass / (Math.PI * BOLA.r * BOLA.r), restitution: 0.3, friction: 0.6, filterGroupIndex: R.group, userData: { bola: true } });
         balls.push(bb);
       }
-      for (const [k2, bb] of balls.entries()) { const sg = k2 ? 1 : -1, tv = BOLA.spin * BOLA.half; bb.setLinearVelocity(V(v.x + dx * BOLA.v + dx * tv * sg, v.y + dy * BOLA.v + dy * tv * sg)); } // spun about the middle: one ball leads, one lags
+      const bv = BOLA.v * (R.foFlick ? FLYOFF.Gaucho.vK : 1); for (const [k2, bb] of balls.entries()) { const sg = k2 ? 1 : -1, tv = BOLA.spin * BOLA.half; bb.setLinearVelocity(V(v.x + dx * bv + dx * tv * sg, v.y + dy * bv + dy * tv * sg)); } // spun about the middle: one ball leads, one lags
       const joint = S.world.createJoint(pl.DistanceJoint({ frequencyHz: 0, dampingRatio: 0, collideConnected: false }, balls[0], balls[1], balls[0].getPosition(), balls[1].getPosition()));
       R.bolas.push({ balls, joint, t: 0, stuck: [null, null], welds: [], tie: null, done: false });
       R.cool = BOLA.reload; b.applyLinearImpulse(V(-dx * 6, -dy * 6), b.getWorldCenter(), true); S.fx.push({ type: 'launch', x: cx, y: cy });
@@ -3901,6 +4060,7 @@
       const E = c.E, p = R.body.getPosition(); if (!E.alive) return null;
       if (E.slots.some(s => s.tangled > 0) || (E.wmotor && E.wmotor.bolaJam > 0)) return { tx: c.ep.x, ty: c.ep.y, speed: 1 }; // tied up: go in with the saw
       const cur = Math.atan2(p.y - c.ep.y, p.x - c.ep.x) + R.orbit * 0.45; // keep throwing range and circle
+      if (R.foFlick && R.cool <= 0 && !R.bolas.length && c.dist > 1.6 && c.dist < FLYOFF.Gaucho.reach) return { tx: c.ep.x, ty: c.ep.y, speed: 0.05 }; // T71c: no turret: stop and turn its nose on the robot to flick a bola
       if (c.dist < 1.6) return { tx: p.x - c.dx / c.dist * 2, ty: p.y - c.dy / c.dist * 2, speed: 1 };
       return { tx: c.ep.x + Math.cos(cur) * 2.8, ty: c.ep.y + Math.sin(cur) * 2.8, speed: 1 };
     },
@@ -3929,7 +4089,7 @@
   // bolt flies fast and a heavy plate flies slow; the shot's damage is the energy it loses in the hit. Fired junk lands on the
   // floor again and gets sucked back up: the messier the fight, the deadlier it gets.
   const SCAV = { starter: 3, reach: 1.6, cone: 0.75, suck: 55, mouth: 0.36, cap: 6, maxM: 9, shotE: 520, vmax: 22, reload: 0.9 };
-  function scavEdible(d) { return !d.gone && !d.attached && !d.mag && !d.inHopper && !d.shotBy && d.kind !== 'chassis' && d.key !== 'brick' && !(d.key === 'record' && d.state !== 'floor') && d.body && d.body.isActive() && d.body.getMass() <= SCAV.maxM; }
+  function scavEdible(d) { return !d.gone && !d.foLost && !d.attached && !d.mag && !d.inHopper && !d.shotBy && d.kind !== 'chassis' && d.key !== 'brick' && !(d.key === 'record' && d.state !== 'floor') && d.body && d.body.isActive() && d.body.getMass() <= SCAV.maxM; }
   L4W.scav = {
     build(S, R, k) {
       const { hl, hw } = k;
@@ -4067,7 +4227,7 @@
         else { st.mode = 'idle'; st.armAt = null; }
         return;
       }
-      if (!on || R.cool > 0) return;
+      if (!on || R.cool > 0 || (R.fo && R.fo.off)) return; // (T67: the stack has toppled, nothing left to drop)
       // swing a block out over where the enemy will be when it gets there
       if (stack.length && E.alive && E.airborne <= 0) {
         const ep = E.body.getPosition(), ev = E.body.getLinearVelocity(), pos = c.pos;
@@ -4109,6 +4269,7 @@
     think(S, R, c) {
       const st = R.l4, p = R.body.getPosition(), E = c.E; if (!E.alive) return null;
       const live = R.bricks.filter(q => !q.gone), stack = live.filter(q => q.state === 'stack' && q.attached);
+      if (R.fo && R.fo.off) return null; // T67: the stack toppled: shove with the dozer blade
       // empty: go and stand next to a block lying on the floor (not right next to the enemy)
       if (!stack.length && !st.carry) {
         const fl = live.filter(q => q.state === 'floor').map(q => { const qp = q.body.getPosition(); return { qp, d: Math.hypot(qp.x - p.x, qp.y - p.y), de: Math.hypot(qp.x - c.ep.x, qp.y - c.ep.y) }; }).filter(o => o.de > 0.9).sort((a, b2) => a.d - b2.d)[0];
@@ -4171,6 +4332,8 @@
       if (st.mode === 'shot') { // the grapnel in flight
         st.shot.t += DT; const k2 = Math.min(1, st.shot.t / st.shot.T), h = b.getWorldPoint(V(R.winch.lp[0], R.winch.lp[1])); st.shot.at = [h.x + (st.A[0] - h.x) * k2, h.y + (st.A[1] - h.y) * k2];
         if (!on) { this.cut(S, R); return; } if (k2 < 1) return;
+        if (R.foZip) { st.mode = 'zip'; st.t = 0; st.pinT = 0; st.hotT = S.t + FLYOFF.Slingshot.zipT + 0.3; st.bit = false; st.flings++; (st.scars = st.scars || []).push(st.A.slice()); if (st.scars.length > 6) st.scars.shift(); // T71c: no bungee: it winches itself straight down the cable
+          S.fx.push({ type: 'spark', x: st.A[0], y: st.A[1], power: 30 }); callout(S, 'ZIP!', pos.x, pos.y, false); say(S, `${R.name} winches itself down its cable`, R.id); foEv(R, 'zip'); return; }
         st.gnd = S.world.createBody({ type: 'static', position: pos }); st.spike = S.world.createJoint(pl.WeldJoint({ frequencyHz: 0 }, st.gnd, b, pos)); // the floor spike goes down
         st.mode = 'charge'; st.E = 0; st.t = 0; (st.scars = st.scars || []).push(st.A.slice()); if (st.scars.length > 6) st.scars.shift();
         S.fx.push({ type: 'spark', x: st.A[0], y: st.A[1], power: 30 }); S.fx.push({ type: 'thud', x: pos.x, y: pos.y, power: 0.5 }); callout(S, 'ANCHORED!', st.A[0], st.A[1], false); say(S, `${R.name} fires its grapnel into the wall and spikes itself to the floor`, R.id);
@@ -4202,6 +4365,20 @@
         }
         return;
       }
+      if (st.mode === 'zip') { // T71c: the winch drags it down the cable, prow first; once it hits, it keeps winching: the robot is pinned on the spikes
+        const Fz = FLYOFF.Slingshot; st.t += DT; const dx = st.A[0] - pos.x, dy = st.A[1] - pos.y, L1 = Math.hypot(dx, dy) || 1;
+        if (!on || !R.alive || st.t > Fz.zipT || L1 < R.hl + 0.25 || st.pinT > Fz.pinT) { this.cut(S, R, st.pinT > Fz.pinT ? 'LET GO' : '', false); R.cool = Fz.cool; return; }
+        b.applyForce(V(dx / L1 * Fz.pull * P * c.jk, dy / L1 * Fz.pull * P * c.jk), b.getWorldCenter(), true); R.winch.heat += 0.6 * DT;
+        for (const q of E.parts) { // spinning weapons cut the cable
+          if (!q.attached || !spinningPart(q)) continue; const qp = q.body.getPosition(), ax = st.A[0], ay = st.A[1], ddx = pos.x - ax, ddy = pos.y - ay, L2 = ddx * ddx + ddy * ddy || 1, tt = clamp(((qp.x - ax) * ddx + (qp.y - ay) * ddy) / L2, 0, 1);
+          if (Math.hypot(ax + ddx * tt - qp.x, ay + ddy * tt - qp.y) < 0.2) { this.cut(S, R, 'CABLE CUT!', true); say(S, `${E.name} cuts ${R.name}'s cable`, E.id, true); return; }
+        }
+        const tch = E.alive ? firstTouch(b, R, null) : null;
+        if (tch && tch.part.robot === E && alivePart(R.tool)) { const lp = tch.part.body.getLocalPoint(tch.p); st.pinT += DT;
+          if (Fz.pin > 0) hit(S, tch.part, Fz.pin * P * DT, { src: R, cause: 'prow', lp: [lp.x, lp.y], blp: tch.part.body === E.body ? [lp.x, lp.y] : null, x: tch.p.x, y: tch.p.y, ignoreThr: true, pen: 1.2 }); foEv(R, 'pinS', DT);
+          if (st.pinT < DT * 1.5) callout(S, 'PINNED!', tch.p.x, tch.p.y, true); if (S.step % 6 === 0) S.fx.push({ type: 'spark', x: tch.p.x, y: tch.p.y, power: 10 }); }
+        return;
+      }
       if (R.freewheel && sp < 2) R.freewheel = false;
       // free: fire when the enemy is on the line ahead and a wall is in reach behind it
       if (!on || R.cool > 0 || !E.alive || E.airborne > 0) return;
@@ -4222,7 +4399,7 @@
     drive(S, R, c) {
       const st = R.l4;
       if (st.mode === 'charge' || st.mode === 'shot') { R.ctl.S = 0; return [0, 0]; }
-      if (st.mode !== 'fling') return null;
+      if (st.mode !== 'fling' && st.mode !== 'zip') return null;
       R.ctl.S = 0; const b = R.body, p = b.getPosition(), ta = Math.atan2(st.A[1] - p.y, st.A[0] - p.x), err = wrap(ta - b.getAngle()), turn = clamp(err * 1.5, -0.4, 0.4);
       return [clamp(1 + turn, -1, 1), clamp(1 - turn, -1, 1)];
     },
@@ -4248,32 +4425,32 @@
       for (let n = 0; n < 6; n++) lamp(R, (0.3 - n * 0.12) * hl, 0.62 * hw, n < 3 ? '#4CC26A' : n < 5 ? '#E8C547' : '#FF3B2B', 'state', { src: 'spring', at: n / 6, r: 0.019 });
     },
     ok: R => R.leg.hp > 0,
-    need(R, d) { const m = R.body.getMass(), vz = G * POGO.T / 2, vh = d / POGO.T; return 0.5 * m * (vz * vz + vh * vh); },
+    need(R, d) { const PG = R.foHop || POGO, m = R.body.getMass(), vz = G * PG.T / 2, vh = d / PG.T; return 0.5 * m * (vz * vz + vh * vh); },
     step(S, R, c) {
-      const st = R.l4, b = R.body, E = c.E, on = c.ok && R.leg.hp > 0 && power(R) > 0 && !R.flipped, P = Math.min(1, c.pw), pos = b.getPosition();
-      R.fx.spring = st.E / POGO.Emax;
+      const st = R.l4, b = R.body, E = c.E, on = c.ok && R.leg.hp > 0 && power(R) > 0 && !R.flipped && !(R.foNoJump && !R.foHop), P = Math.min(1, c.pw), pos = b.getPosition(), PG = (R.l4.mode === 'air' && R.l4.jp) || R.foHop || POGO; // (T71c: the stub of spring still hops: R.foHop)
+      R.fx.spring = st.E / PG.Emax;
       if (st.mode === 'air') {
-        st.t += DT; const k2 = Math.min(1, st.t / POGO.T);
-        b.setLinearVelocity(V((st.to[0] - st.from[0]) / POGO.T, (st.to[1] - st.from[1]) / POGO.T)); b.setAngularVelocity(0);
-        R.airborne = POGO.T - st.t + 0.05; R.airMax = POGO.T; R.flipChance = 0; R.lifted = 0.1;
+        st.t += DT; const k2 = Math.min(1, st.t / PG.T);
+        b.setLinearVelocity(V((st.to[0] - st.from[0]) / PG.T, (st.to[1] - st.from[1]) / PG.T)); b.setAngularVelocity(0);
+        R.airborne = PG.T - st.t + 0.05; R.airMax = PG.T; R.flipChance = 0; R.lifted = 0.1;
         if (k2 < 1) return;
         this.land(S, R, c); return;
       }
       if (!on) { st.E = Math.max(0, st.E - 2000 * DT); st.mode = 'idle'; return; }
       if (R.cool > 0) return;
       if (!E.alive || E.airborne > 0) { st.E = Math.max(0, st.E - 1000 * DT); return; }
-      const ep = E.body.getPosition(), ev = E.body.getLinearVelocity(), tx = ep.x + ev.x * POGO.T, ty = ep.y + ev.y * POGO.T, d = Math.hypot(tx - pos.x, ty - pos.y);
-      if (d > POGO.range + 0.6) { st.E = Math.max(0, st.E - 800 * DT); st.mode = 'idle'; return; }
-      st.mode = 'crouch'; st.E = Math.min(POGO.Emax, st.E + POGO.P * P * c.jk * DT); R.leg.heat += 0.4 * DT; // the winch squeezes the spring
-      if (d < POGO.range && st.E >= this.need(R, d)) { // jump: aim where the enemy will be
-        const [lx, ly] = inArena(S, tx, ty, R.hl + 0.1); st.from = [pos.x, pos.y]; st.to = [lx, ly]; st.mode = 'air'; st.t = 0; st.E -= this.need(R, Math.hypot(lx - pos.x, ly - pos.y)); st.jumps++;
-        setSensor(R, true); R.airborne = POGO.T + 0.05; R.airMax = POGO.T; R.flipChance = 0; R.thrownBy = null;
+      const ep = E.body.getPosition(), ev = E.body.getLinearVelocity(), tx = ep.x + ev.x * PG.T, ty = ep.y + ev.y * PG.T, d = Math.hypot(tx - pos.x, ty - pos.y);
+      if (d > PG.range + 0.6) { st.E = Math.max(0, st.E - 800 * DT); st.mode = 'idle'; return; }
+      st.mode = 'crouch'; st.E = Math.min(PG.Emax, st.E + PG.P * P * c.jk * DT); R.leg.heat += 0.4 * DT; // the winch squeezes the spring
+      if (d < PG.range && st.E >= this.need(R, d)) { // jump: aim where the enemy will be
+        const [lx, ly] = inArena(S, tx, ty, R.hl + 0.1); st.from = [pos.x, pos.y]; st.to = [lx, ly]; st.mode = 'air'; st.t = 0; st.E -= this.need(R, Math.hypot(lx - pos.x, ly - pos.y)); st.jumps++; st.jp = PG; if (R.foHop) foEv(R, 'hop');
+        setSensor(R, true); R.airborne = PG.T + 0.05; R.airMax = PG.T; R.flipChance = 0; R.thrownBy = null;
         S.fx.push({ type: 'launch', x: pos.x, y: pos.y }); callout(S, 'BOING!', pos.x, pos.y, false); say(S, `${R.name} springs into the air`, R.id);
       }
     },
     land(S, R, c) {
-      const st = R.l4, b = R.body, E = c.E, pos = b.getPosition(), m = b.getMass(), vz = G * POGO.T / 2, vh = Math.hypot(st.to[0] - st.from[0], st.to[1] - st.from[1]) / POGO.T;
-      setSensor(R, false); R.airborne = 0; R.airMax = 0; R.flipChance = 0; st.mode = 'idle'; R.cool = POGO.cool;
+      const st = R.l4, b = R.body, E = c.E, pos = b.getPosition(), m = b.getMass(), PG = st.jp || R.foHop || POGO, vz = G * PG.T / 2, vh = Math.hypot(st.to[0] - st.from[0], st.to[1] - st.from[1]) / PG.T;
+      setSensor(R, false); R.airborne = 0; R.airMax = 0; R.flipChance = 0; st.mode = 'idle'; R.cool = PG.cool;
       let tp = null, at = pos; for (const [ox, oy] of [[0, 0], [0.25, 0], [-0.25, 0], [0, 0.22], [0, -0.22]]) { const q = b.getWorldPoint(V(ox, oy)), t2 = topPartAt(S, q.x, q.y, R); if (t2 && t2.robot.alive) { tp = t2; at = q; break; } }
       S.fx.push({ type: 'thud', x: pos.x, y: pos.y, power: 1.2 }); S.fx.push({ type: 'boom', x: pos.x, y: pos.y, power: 6 });
       if (tp && spinningPart(tp)) { // came down on a spinning weapon: the spinner bites the pogo instead and throws it off
@@ -4282,7 +4459,7 @@
         b.setTransform(V(x2, y2), b.getAngle()); b.setLinearVelocity(V(ux * 4, uy * 4)); b.setAngularVelocity((S.rng() - 0.5) * 14); callout(S, 'SHREDDED!', at.x, at.y, true); say(S, `${R.name} comes down on ${T.name}'s spinning weapon and gets thrown off`, T.id, true);
       } else if (tp) {
         const T = tp.robot, lost = 0.5 * m * (vz * vz + 0.36 * vh * vh), lp = tp.body.getLocalPoint(at);
-        hit(S, tp, lost * JUKE.eK, { src: R, cause: 'pogo', top: true, lp: [lp.x, lp.y], blp: tp.body === T.body ? [lp.x, lp.y] : null, x: at.x, y: at.y, pen: 1.4 });
+        hit(S, tp, lost * JUKE.eK * (PG.dmgK || 1), { src: R, cause: 'pogo', top: true, lp: [lp.x, lp.y], blp: tp.body === T.body ? [lp.x, lp.y] : null, x: at.x, y: at.y, pen: 1.4 });
         st.hits++; T.lifted = Math.max(T.lifted, 0.3); S.fx.push({ type: 'punch', x: at.x, y: at.y, power: 30 });
         callout(S, 'STOMPED!', at.x, at.y, true); say(S, `${R.name} lands on ${T.name}'s ${tp.label.toLowerCase()}`, R.id, true);
         // it slides off the top: put it down beside the robot it landed on
@@ -4290,19 +4467,22 @@
         const need = Math.hypot(T.hl, T.hw) + Math.hypot(R.hl, R.hw) * 0.75, [x2, y2] = inArena(S, tc.x + ux * need, tc.y + uy * need, R.hl + 0.05); b.setTransform(V(x2, y2), b.getAngle()); b.setLinearVelocity(V(ux * 1.5, uy * 1.5));
       }
       for (const Q of S.robots) { // the shockwave
-        if (Q === R || !Q.alive || (tp && Q === tp.robot)) continue; const qp = Q.body.getPosition(), d = Math.hypot(qp.x - pos.x, qp.y - pos.y); if (d > POGO.wave + Q.hl) continue;
-        const imp = 70 * (1 - d / (POGO.wave + Q.hl)); knock(Q, (qp.x - pos.x) / (d || 1) * imp, (qp.y - pos.y) / (d || 1) * imp); Q.lifted = Math.max(Q.lifted, 0.15);
+        if (Q === R || !Q.alive || (tp && Q === tp.robot)) continue; const qp = Q.body.getPosition(), d = Math.hypot(qp.x - pos.x, qp.y - pos.y); if (d > PG.wave + Q.hl) continue;
+        const imp = 70 * (1 - d / (PG.wave + Q.hl)); knock(Q, (qp.x - pos.x) / (d || 1) * imp, (qp.y - pos.y) / (d || 1) * imp); Q.lifted = Math.max(Q.lifted, 0.15);
       }
-      for (const dd of S.debris) { if (dd.gone || !dd.body || !dd.body.isActive()) continue; const qp = dd.body.getPosition(), d = Math.hypot(qp.x - pos.x, qp.y - pos.y); if (d < POGO.wave && d > 0.01) dd.body.applyLinearImpulse(V((qp.x - pos.x) / d * 6, (qp.y - pos.y) / d * 6), qp, true); }
+      for (const dd of S.debris) { if (dd.gone || !dd.body || !dd.body.isActive()) continue; const qp = dd.body.getPosition(), d = Math.hypot(qp.x - pos.x, qp.y - pos.y); if (d < PG.wave && d > 0.01) dd.body.applyLinearImpulse(V((qp.x - pos.x) / d * 6, (qp.y - pos.y) / d * 6), qp, true); }
     },
     think(S, R, c) {
       const st = R.l4, E = c.E; if (!E.alive) return null;
       if (st.mode === 'air') return null;
-      if (st.mode === 'crouch' && c.dist < POGO.range) return { tx: c.ep.x, ty: c.ep.y, speed: 0 }; // squeezing the spring: sit still
+      if (R.foNoJump && !R.foHop) return { tx: c.ep.x, ty: c.ep.y, speed: 1 }; // T69: no spring any more: drive in and shove with the skid plate
+      const PG = R.foHop || POGO; // (T71c: the stub of spring: short hops from close in)
+      if (st.mode === 'crouch' && c.dist < PG.range) return { tx: c.ep.x, ty: c.ep.y, speed: 0 }; // squeezing the spring: sit still
+      if (R.foHop) { if (c.dist < PG.near) { const p = R.body.getPosition(); return { tx: p.x - c.dx / c.dist * 2, ty: p.y - c.dy / c.dist * 2, speed: 1 }; } return { tx: c.ep.x, ty: c.ep.y, speed: c.dist > PG.range - 0.2 ? 1 : 0.3 }; }
       if (c.dist < 1.3) { const p = R.body.getPosition(); return { tx: p.x - c.dx / c.dist * 2, ty: p.y - c.dy / c.dist * 2, speed: 1 }; } // too close to jump on it: back off
       return { tx: c.ep.x, ty: c.ep.y, speed: c.dist > 2.4 ? 1 : 0.4 };
     },
-    drive(S, R, c) { if (R.l4.mode === 'crouch' && c.dist < POGO.range) { R.ctl.S = 0; return [0, 0]; } return null; },
+    drive(S, R, c) { if (R.l4.mode === 'crouch' && c.dist < (R.foHop || POGO).range) { R.ctl.S = 0; return [0, 0]; } return null; },
   };
 
   // ---------------- RAILGUN: a capacitor bank charges (power x time, up to what the caps hold) and dumps into the rails: a 4 kg
@@ -4347,9 +4527,10 @@
       const err = Math.abs(wrap(Math.atan2(ep.y + ev.y * ld - pos.y, ep.x + ev.x * ld - pos.x) - b.getAngle()));
       if (d0 > RAIL.range || d0 < R.hl + E.hl + 0.1 || err > Math.atan2(E.hw * 0.7, d0)) return; // fire only when the line is on its body
       const q = R.mag.pop(), mz = l4front(R, 0.25, 0), v = b.getLinearVelocity();
-      q.inMag = false; q.body.setActive(true); q.body.setTransform(mz, b.getAngle()); q.body.setLinearVelocity(V(v.x + fwd.x * sp, v.y + fwd.y * sp)); q.body.setAngularVelocity(0); q.body.setBullet(true); q.body.setLinearDamping(0.1); freeBody(q);
+      let fx = fwd.x, fy = fwd.y; if (R.foSpread) { const da = (S.rng() * 2 - 1) * R.foSpread, ca = Math.cos(da), sa = Math.sin(da); fx = fwd.x * ca - fwd.y * sa; fy = fwd.x * sa + fwd.y * ca; R.fo.wide = (R.fo.wide || 0) + 1; } // T68: peeled rails fire wide
+      q.inMag = false; q.body.setActive(true); q.body.setTransform(mz, b.getAngle()); q.body.setLinearVelocity(V(v.x + fx * sp, v.y + fy * sp)); q.body.setAngularVelocity(0); q.body.setBullet(true); q.body.setLinearDamping(0.1); freeBody(q);
       S.debris.push(q); q.shotBy = R; st.fly.push({ d: q, t: 0, v2: sp * sp }); st.E = 0; st.last = S.t; st.fired++;
-      b.applyLinearImpulse(V(-fwd.x * RAIL.slug * sp, -fwd.y * RAIL.slug * sp), b.getWorldCenter(), true); // recoil
+      b.applyLinearImpulse(V(-fx * RAIL.slug * sp, -fy * RAIL.slug * sp), b.getWorldCenter(), true); // recoil
       S.fx.push({ type: 'launch', x: mz.x, y: mz.y }); S.fx.push({ type: 'boom', x: mz.x, y: mz.y, power: 8 }); callout(S, 'KZZAKK!', mz.x, mz.y, false);
     },
     think(S, R, c) {
@@ -4386,6 +4567,7 @@
     dock(S, R) { const st = R.l4, b = R.body, q = R.yo, wp = b.getWorldPoint(V(st.dockAt[0], 0)), w = q.body.getAngularVelocity();
       q.body.setTransform(wp, q.body.getAngle()); q.body.setLinearVelocity(b.getLinearVelocityFromWorldPoint(wp)); q.body.setAngularVelocity(w);
       q.joint = S.world.createJoint(pl.RevoluteJoint({ enableMotor: true, motorSpeed: 0, maxMotorTorque: 1 }, b, q.body, wp)); q.attached = true; st.mode = 'dock';
+      if (R.foFree) { q.body.setLinearDamping(0.4); foEv(R, 'fetch'); }
       for (let f = q.body.getFixtureList(); f; f = f.getNext()) f.setFilterData({ groupIndex: R.group, categoryBits: 1, maskBits: 0xffff });
       const i = S.debris.indexOf(q); if (i >= 0) S.debris.splice(i, 1); },
     step(S, R, c) {
@@ -4414,6 +4596,8 @@
         // throw: unhook it, fling it along the nose on the cable
         S.world.destroyJoint(q.joint); q.joint = null; for (let f = q.body.getFixtureList(); f; f = f.getNext()) f.setFilterData({ groupIndex: 0, categoryBits: 1, maskBits: 0xffff });
         const v = b.getLinearVelocity(), fw = c.fwd; q.body.setLinearVelocity(V(v.x + fw.x * YOYO.throwV, v.y + fw.y * YOYO.throwV));
+        if (R.foFree) { const Fy = FLYOFF.Yoyo; q.body.setLinearVelocity(V(v.x + fw.x * YOYO.throwV * Fy.throwK, v.y + fw.y * YOYO.throwV * Fy.throwK)); q.body.setLinearDamping(Fy.damp); // T71c: no cable brake: it lets go, the saw flies free
+          st.mode = 'loose'; st.flyT = S.t; q.attached = false; if (!S.debris.includes(q)) S.debris.push(q); st.throws++; foEv(R, 'letfly'); const qp0 = q.body.getPosition(); callout(S, 'LET FLY!', qp0.x, qp0.y, false); return; }
         st.rope = S.world.createJoint(pl.RopeJoint({ maxLength: YOYO.rope, collideConnected: false, localAnchorA: V(R.hl, 0), localAnchorB: V(0, 0) }, b, q.body)); st.mode = 'out'; st.t = 0; st.throws++;
         const qp = q.body.getPosition(); callout(S, 'YO!', qp.x, qp.y, false); return;
       }
@@ -4428,7 +4612,7 @@
         return;
       }
       if (st.mode === 'loose') { // drive the nose onto it to pick it up
-        const qp = q.body.getPosition(), nz = l4front(R, YOYO.r, 0); if (on && Math.hypot(qp.x - nz.x, qp.y - nz.y) < 0.3) { this.dock(S, R); callout(S, 'GOT IT', qp.x, qp.y, false); }
+        const qp = q.body.getPosition(), nz = l4front(R, YOYO.r, 0); if (on && Math.hypot(qp.x - nz.x, qp.y - nz.y) < (R.foFree ? FLYOFF.Yoyo.grab : 0.3) && !(R.foFree && S.t < (st.flyT || 0) + 0.7)) { /* (T71c: a saw it just let fly can't be caught again at once) */ this.dock(S, R); callout(S, 'GOT IT', qp.x, qp.y, false); }
       }
     },
     think(S, R, c) {
@@ -4441,7 +4625,10 @@
   };
 
   // a judge-friendly name for each cause
-  Object.assign(CAUSES, { pogo: 'pogo stomp', rail: 'rail slug', yoyo: 'yo-yo saw', junk: 'fired junk', brick: 'iron block', prow: 'spiked prow', plough: 'dozer blade', bola: 'bola', record: 'flying record', beak: 'beak', smith: 'forge hammer',  gmflip: 'carousel flipper', hydra: 'strike arm', auger: 'drill', treb: 'scoop', angler: 'gaff hook', magnet: 'electromagnet', shrapnel: 'magnet shrapnel', orbdisc: 'orbiting blade', fangs: 'fangs', fang: 'fangs', gmaxe: 'carousel axe', gmsaw: 'carousel saw' });
+  Object.assign(CAUSES, { pogo: 'pogo stomp', rail: 'rail slug', yoyo: 'yo-yo saw', junk: 'fired junk', brick: 'iron block', prow: 'spiked prow', plough: 'dozer blade', bola: 'bola', record: 'flying record', beak: 'beak', smith: 'forge hammer',  gmflip: 'carousel flipper', hydra: 'strike arm', auger: 'drill', treb: 'scoop', angler: 'gaff hook', magnet: 'electromagnet', shrapnel: 'magnet shrapnel', orbdisc: 'orbiting blade', fangs: 'fangs', fang: 'fangs', forge: 'open forge', zap: 'stump zap', tip: 'stuck spear tip', stump: 'spear stump', gmaxe: 'carousel axe', gmsaw: 'carousel saw' });
+  Object.assign(CAUSES, { whip: 'whip chain', caltrop: 'spiked half shell' }); // T71b
+  Object.assign(CAUSES, { fuelfire: 'burning fuel', barrow: 'wheelbarrow dump', lasso: 'chain lasso', bash: 'spear stump' }); // T71c
+  Object.assign(CAUSES, { flick: 'fork flick', loosesaw: 'loose grinder disc', swat: 'pole swat', jab: 'broken axe handle', chainend: 'broken chain' }); // T71a: parts that fly off, batch A (next-gen test)
   Object.assign(CALL, { junk: 'FWOOMP!', brick: 'BRICKED!', record: 'SCRATCH!', beak: 'PIERCED!', smith: 'CLANG!',  hydra: 'HYDRA!', auger: 'DRILLED!', orbdisc: 'BUZZED!', fangs: 'VENOM!', gmaxe: 'CHOP!', gmsaw: 'SLICED!', shrapnel: 'SHRAPNEL!', magnet: 'ZAP!' });
   Object.assign(SHARP, { prow: 1, record: 1, beak: 1,  auger: 1, orbdisc: 1, fangs: 1, fang: 1, gmsaw: 1, shrapnel: 1 });
 
@@ -4476,6 +4663,7 @@
     S.world.step(DT, 8, 3);
     if (S.pylons) pylonCalls(S);
     processContacts(S); processBegins(S); snags(S);
+    if (S.foAny) foStep(S); // T69: breakaway robots' per-step hooks (never with the switch off)
     if (ARC.cx.slide || ARC.cx.under || ARC.cx.crush) cxStep(S);
     if (S.wx.bend) warpStep(S);
     projectiles(S);
@@ -4528,12 +4716,834 @@
     say(S, S.result.text, W.id, true);
   }
 
+  // ================= PARTS THAT FLY OFF (T67, Kev 28 Nov 2026; next-gen test, not for the current game) =================
+  // Kev: "more unique parts flying off from the robots depending on how the robot looks ... some tops that come off easily and
+  // expose a unique robot design". His three rules (votes 28 Nov): what comes off stays on the floor as a real object; every lost
+  // piece changes how the robot fights; (later step) it shows on the robot card until repaired.
+  // ONE SWITCH: ARC.flyoff (default false), or the fight option flyoff: true / false. Read once at create() into S.fo, so a fight
+  // is the same on every screen that builds it from the same options. Off: nothing here runs and fights are bit-identical.
+  // ONE ENTRY PER ROBOT in FLYOFF (by preset name, and only while the robot still has that weapon). The piece has its own damage
+  // pool: every hit on a part the entry feeds from (feed(R, part, h) = how much of the hit counts) drains it. At warn (the share of
+  // the pool gone) the piece shows it is going (bend); at 0, or when the part it sits on would break (watch), it comes off:
+  // pop(S, R, h, floor) makes the floor objects (real bodies, kept for the rest of the fight) and changes how the robot fights.
+  // spec.flyoffGone: the robot starts without its piece (for the robot card and garage later): changed behaviour, nothing on the floor.
+  // spec.flyoffKeep (T68, for measuring): the piece never comes off, but the robot's hits are counted like a robot with the switch on.
+  const FLYOFF = {
+    // the spinning bar first bends, then snaps at the hub. T72 (Kev: "do not just make the size smaller, make it asymmetrical one half of
+    // blade perhaps"): ONE arm snaps off a little way out from the hub; the other arm keeps its full length. What is left is lopsided:
+    // a long arm and a short ragged stub (stub = share of the arm left on the broken side). Its centre of mass sits out along the long
+    // arm, so the hub joint has to swing it round: the bar shakes the robot (real physics through the joint, plus the rocking and
+    // walking of a robot shaken on its wheels: shake, in N per kg m of imbalance a (rad/s)^2, pushed along the long arm; and walk, a
+    // slow sideways creep the way the bar spins). Only the long end reaches: about half as many hits per turn, each at full reach.
+    // The snapped arm lies on the floor.
+    Buzzkill: { weapon: 'spinner', label: 'Half spinner bar', pool: 62, warn: 0.5, stub: 0.12, spinK: 1.0, torqueK: 2.5, hitK: 1.8, shake: 0.2, walk: 0.02, heat: 8,
+      feed: (R, q) => q === R.blade ? 1 : 0, watch: R => R.blade,
+      bend(S, R) { const q = R.blade; if (!q || !q.attached || (q.kinkSum || 0) >= 0.1) return; foKink(R, q, 0.2); q.state = 'bent';
+        const p = q.body.getPosition(); callout(S, 'BENT!', p.x, p.y, false); say(S, `${R.name}: spinner bar bent at the hub, it wobbles`, R.id, true); },
+      pop(S, R, h, floor) {
+        const q = R.blade; if (!q || !q.attached) return [];
+        const vs = q.vBase || q.verts, L0 = Math.max(...vs.map(v => Math.abs(v[0]))), H = Math.max(...vs.map(v => Math.abs(v[1]))), Ls = L0 * this.stub, m0 = q.mass;
+        const keep = (L0 + Ls) / (2 * L0); // share of the bar (length, so mass) that stays on the hub
+        // what is left: the full arm on +x, a short stub on -x torn ragged where it broke (drawn ragged; the physics shape is its hull)
+        const left = [[-Ls, -H * 0.45], [-Ls + 0.03, -H], [L0 - 0.06, -H], [L0, -H * 0.6], [L0, H * 0.6], [L0 - 0.06, H], [-Ls + 0.015, H], [-Ls - 0.025, H * 0.4], [-Ls + 0.012, 0.02], [-Ls - 0.02, -H * 0.2]];
+        let pc = null;
+        if (floor) { // the snapped arm: from the outer tip of the -x arm to the break, ragged at the break (its +x end)
+          const Lp = L0 - Ls, cxp = -(L0 + Ls) / 2;
+          const pv = [[-Lp / 2, -H * 0.6], [-Lp / 2 + 0.06, -H], [Lp / 2 - 0.02, -H], [Lp / 2 + 0.02, -H * 0.3], [Lp / 2 - 0.02, H * 0.1], [Lp / 2 + 0.03, H * 0.5], [Lp / 2, H], [-Lp / 2 + 0.06, H], [-Lp / 2, H * 0.6]];
+          const wp = q.body.getWorldPoint(V(cxp, 0)), lp = R.body.getLocalPoint(wp), tv = q.body.getLinearVelocityFromWorldPoint(wp), rv = R.body.getLinearVelocityFromWorldPoint(wp);
+          pc = spawnLoose(S, R, 'Half spinner bar', pv, [lp.x, lp.y], m0 * (1 - keep), [(tv.x - rv.x) * 0.25, (tv.y - rv.y) * 0.25]);
+          if (pc) { pc.body.setTransform(wp, q.body.getAngle()); pc.noHit = R; pc.noHitT = S.t + 0.5; pc.fillAs = '#C9CBC4'; pc.foShape = 'bar'; }
+        }
+        q.mass = m0 * keep; q.vBase = null; q.kinks = []; q.kinkSum = 0; q.state = ''; q.warp = 0;
+        wRefit(R, q, left); q.dents = []; q.cracks = []; q.grooves = []; wRebuild(q); q.label = 'Half spinner bar'; q.half = true; q.lop = (L0 - Ls) / 2; // q.lop: how far out the centre of mass sits (m)
+        const px = R.hl + 0.1; q.home = left.map(v => [px + v[1], v[0] * 0.8]);
+        q.hp = Math.max(q.hp, q.maxHp * 0.45); R.bladeMax = R.bladeMax * this.spinK; R.foLop = true;
+        q.sharp *= this.hitK; // the long end strikes with the whole swing behind it (half the bar's inertia, but the same steel edge): each strike a proper hit
+        return pc ? [pc] : [];
+      },
+      // T72: the lopsided bar shakes and walks the robot while it spins (no randomness: it follows the bar's own angle and spin)
+      tick(S, R) {
+        const q = R.blade; if (!R.foLop || !R.alive || !q || !q.attached || !R.joint) return;
+        const b = R.body, w = q.body.getAngularVelocity() - b.getAngularVelocity(), aw = Math.abs(w); if (aw < 10) return;
+        const ba = q.body.getAngle(), F = Math.min(1500, this.shake * q.mass * q.lop * aw * aw), hub = R.joint.getAnchorA();
+        b.applyForce(V(Math.cos(ba) * F, Math.sin(ba) * F), hub, true);
+        const side = b.getWorldVector(V(0, Math.sign(w))), Fw = this.walk * q.mass * q.lop * aw * aw;
+        b.applyForce(V(side.x * Fw, side.y * Fw), hub, true);
+        if (R.wmotor && R.wmotor.hp > 0) R.wmotor.heat += this.heat * Math.min(1, aw / R.bladeMax) * DT; // the shaking works the motor and its bearing hot
+      } },
+    // the yellow teeth plate pops off the flipper: flips are weaker, and the bare flipper bends a little more with every flip
+    Popcorn: { weapon: 'flipper', label: 'Teeth plate', pool: 60, flipBase: 0.62, bendPer: 0.07, bendMax: 0.5,
+      feed: (R, q, h, d) => q === R.tool ? Math.max(0, 1 - 3 / d) : q.kind === 'chassis' && h.top ? 0.5 * Math.max(0, 1 - 3 / d) : 0, // knocks on the flipper (the part of each above 3), and blows from above
+      pop(S, R, h, floor) {
+        const q = R.tool; if (!q || !q.attached) return [];
+        const hl = R.hl, hw = R.hw, plate = q.verts.map(v => v.slice()), c = centroid(plate);
+        let pc = null;
+        if (floor) { pc = spawnLoose(S, R, 'Teeth plate', plate.map(v => [v[0] - c[0], v[1] - c[1]]), c, 4, [R.body.getWorldVector(V(1, 0)).x * 2.5 + (S.rng() - 0.5) * 2, R.body.getWorldVector(V(1, 0)).y * 2.5 + (S.rng() - 0.5) * 2]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.fillAs = '#E3B83A'; pc.foShape = 'teeth'; } }
+        // the bare flipper under it: a thinner steel plate
+        const bare = [[hl, -hw * 0.82], [hl + 0.17, -hw * 0.72], [hl + 0.17, hw * 0.72], [hl, hw * 0.82]];
+        q.mass = 6; q.vBase = null; q.bends = null; wRefit(R, q, bare); q.dents = []; q.cracks = []; wRebuild(q); q.label = 'Bare flipper'; q.bare = true; q.home = bare.map(v => v.slice()); q.bareBase = bare;
+        R.foBend = 0;
+        return pc ? [pc] : [];
+      },
+      flipped(S, R) { // every flip bends the bare flipper a little more: its tip twists off line, the next flip is weaker still
+        const q = R.tool; if (!q || !q.attached || !q.bare) return; R.foBend = Math.min(this.bendMax, (R.foBend || 0) + this.bendPer);
+        const b = R.foBend, hl = R.hl, hw = R.hw, d = 0.17 * (1 - 0.5 * b), sk = 0.12 * b;
+        const vs = [[hl, -hw * 0.82], [hl + d, -hw * 0.72 + sk], [hl + d + 0.02 * b, hw * 0.72 + sk], [hl, hw * 0.82]];
+        wRefit(R, q, vs); wRebuild(q);
+        if (b >= 0.2 && b - this.bendPer < 0.2) { const p = R.body.getWorldPoint(V(hl + d, 0)); callout(S, 'BENT!', p.x, p.y, false); say(S, `${R.name}: the bare flipper bends with every flip`, R.id, true); }
+      },
+      flipK(R) { return R.tool && R.tool.bare ? this.flipBase * (1 - 0.8 * (R.foBend || 0)) : 1; } },
+    // the brick stack topples off its back: the blocks break into small bricks that lie around as obstacles for everyone; the crane
+    // has nothing left to drop (the blocks it already laid stay where they are, but it can't pick anything up any more)
+    Bricklayer: { weapon: 'bricks', label: 'Brick stack', pool: 75, warn: 0.6, per: 3,
+      feed: (R, q, h) => !R.bricks.some(b => b.state === 'stack' && b.attached && !b.gone) ? 0 : q.kind === 'internal' ? 0 : q.key === 'brick' ? 1.5 : h.top ? 1.2 : 1,
+      bend(S, R) { const p = R.body.getPosition(); callout(S, 'WOBBLE!', p.x, p.y, false); say(S, `${R.name}: the brick stack is leaning`, R.id); R.foLean = 1; },
+      pop(S, R, h, floor) {
+        const st = R.l4, out = [], fall = R.bricks.filter(b => !b.gone && ((b.state === 'stack' && b.attached) || b === st.carry));
+        for (const b of fall) {
+          const bp = b.body.getPosition(), lp = R.body.getLocalPoint(bp);
+          if (b.joint) { S.world.destroyJoint(b.joint); b.joint = null; }
+          b.attached = false; b.gone = true; b.state = 'broken'; b.body.setActive(false);
+          if (!floor) continue;
+          for (let k = 0; k < this.per; k++) { // small bricks
+            const a = S.rng() * TAU, sp = 1.5 + S.rng() * 2.5, bx = 0.085, by = 0.045;
+            const pc = spawnLoose(S, R, 'Brick', [[-bx, -by], [bx, -by], [bx, by], [-bx, by]], [lp.x + Math.cos(a) * 0.08, lp.y + Math.sin(a) * 0.08], 7, [Math.cos(a) * sp, Math.sin(a) * sp]);
+            if (pc) { pc.body.setLinearDamping(4); pc.body.setAngularDamping(5); pc.noHit = R; pc.noHitT = S.t + 0.4; pc.fillAs = '#C4521E'; pc.foShape = 'brick'; out.push(pc); }
+          }
+        }
+        if (st.carry) { st.carry = null; } st.mode = 'idle'; st.armAt = null; st.empty = true; R.foLean = 0;
+        return out;
+      } },
+    // ---- step 2 (T68): six more ----
+    // GYRO: the grey shell comes off (with the switch on, this is how the shell comes loose: the pool, or the shell's own HP running
+    // out). Left: a bare gold flywheel on the blue base, lighter (5 kg for 11) and spun faster, but smaller, without teeth and out of
+    // true (it wobbles): quicker, softer hits. The shell lies on the floor as a big bump.
+    Gyro: { weapon: 'shell', label: 'Shell', pool: 130, warn: 0.6, flyR: 0.8, flyM: 5, spinK: 1.35, sharp: 1.15, wob: 0.3,
+      feed: (R, q, h) => q === R.shell && !h.inner ? 1 : 0, watch: R => R.shell,
+      bend(S, R) { const q = R.shell; if (!q || !q.attached) return; q.state = 'loose'; const p = q.body.getPosition(); callout(S, 'SHELL LOOSE!', p.x, p.y, false); say(S, `${R.name}: the shell rattles on its bearing`, R.id); },
+      pop(S, R, h, floor) {
+        const q = R.shell, b = R.body; if (!q || !q.attached) return [];
+        const out = [];
+        if (floor) { const a = S.rng() * TAU; detach(S, q, [Math.cos(a) * 1.5, Math.sin(a) * 1.5]); q.hp = Math.max(1, q.hp); q.label = 'Shell'; q.state = ''; q.noHit = R; q.noHitT = S.t + 0.6; out.push(q); }
+        else { if (R.sjoint) { S.world.destroyJoint(R.sjoint); R.sjoint = null; } q.joint = null; q.attached = false; q.hp = 0; q.gone = true; S.world.destroyBody(q.body); }
+        const fr = R.shellR * this.flyR, vs = []; for (let k = 0; k < 12; k++) vs.push([Math.cos(k / 12 * TAU) * fr, Math.sin(k / 12 * TAU) * fr]);
+        const fb = S.world.createBody({ type: 'dynamic', position: b.getPosition(), angle: b.getAngle(), bullet: true, angularDamping: 0.05, linearDamping: 0.1 });
+        fb.setLinearVelocity(b.getLinearVelocity()); fb.setAngularVelocity(b.getAngularVelocity());
+        const fw = foPart(S, R, 'shell', 'Bare flywheel', 'weapon', vs, { mass: this.flyM, hp: 130, sharp: this.sharp, tough: 0.2, rest: 0.3, friction: 0.35, body: fb, z: 2 });
+        fw.sep = true; fw.bare = true; fw.warp = this.wob; fw.foldA = 0.6; fw.vBase = vs.map(v => v.slice());
+        R.sjoint = S.world.createJoint(pl.RevoluteJoint({ enableMotor: true, motorSpeed: 0, maxMotorTorque: 30 }, b, fb, b.getPosition())); fw.joint = R.sjoint; fw.jname = 'sjoint';
+        R.shell = fw; R.bladeMax = R.bladeMax * this.spinK; R.bladeW = 0;
+        return out;
+      } },
+    // RAILGUN: the clamp that holds the two rails together bursts and they peel apart. It still fires, but wide (up to 0.3 rad off
+    // the line, at random): it can miss, or hit something it was not aiming at. The clamp lies on the floor.
+    Railgun: { weapon: 'rail', label: 'Rail clamp', pool: 45, warn: 0.55, spread: 0.3,
+      feed: (R, q, h) => h.inner ? (q === R.coil ? 0.8 : 0) : q.kind === 'chassis' ? (h.top ? 1.2 : 0.5) : q === R.tool ? 0.6 : 0,
+      bend(S, R) { const p = R.body.getPosition(); callout(S, 'RAILS BUCKLING!', p.x, p.y, false); say(S, `${R.name}: the rails start to spread`, R.id); },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { pc = spawnLoose(S, R, 'Rail clamp', [[-0.17, -0.035], [0.17, -0.035], [0.19, 0], [0.17, 0.035], [-0.17, 0.035]], [0.25 * R.hl, 0], 1.6, [(S.rng() - 0.5) * 5, (S.rng() - 0.5) * 5]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.5; pc.foShape = 'clamp'; } }
+        R.foSpread = this.spread; R.foPeel = 1;
+        return pc ? [pc] : [];
+      } },
+    // SCAVENGER: the hopper cracks open: all the junk in it pours out behind it in one pile (a rough patch for everyone; its own lost
+    // cargo can't be sucked up again), and it starts collecting from zero. A shard of the hopper glass lies with it.
+    Scavenger: { weapon: 'scav', label: 'Hopper', pool: 45, warn: 0.6,
+      feed: (R, q, h) => h.inner ? 0 : q.kind === 'chassis' ? (h.top ? 1.3 : h.blp && h.blp[0] < -0.2 * R.hl ? 1 : 0.5) : q.kind === 'armour' ? 0.4 : 0,
+      bend(S, R) { const p = R.body.getPosition(); callout(S, 'CRACK!', p.x, p.y, false); say(S, `${R.name}: the hopper glass cracks`, R.id); R.foCrack = 1; },
+      pop(S, R, h, floor) {
+        const b = R.body, out = [], n0 = R.hopper.length;
+        if (floor) {
+          R.hopper.forEach((d, n) => { const a = S.rng() * TAU, r = 0.04 + 0.16 * S.rng(), lx = -R.hl - 0.2 + Math.cos(a) * r, ly = (n - (n0 - 1) / 2) * 0.07 + Math.sin(a) * r;
+            const wp = b.getWorldPoint(V(lx, ly)), q = inArena(S, wp.x, wp.y, 0.1), v = b.getLinearVelocityFromWorldPoint(wp);
+            d.inHopper = false; d.foLost = true; d.body.setActive(true); d.body.setTransform(V(q[0], q[1]), S.rng() * TAU); freeBody(d);
+            d.body.setLinearVelocity(V(v.x + Math.cos(a) * 1.2, v.y + Math.sin(a) * 1.2)); d.body.setAngularVelocity((S.rng() - 0.5) * 6); d.body.setLinearDamping(3.5); d.body.setAngularDamping(3);
+            if (d.key === 'record') d.state = 'floor'; S.debris.push(d); out.push(d); });
+          const gl = spawnLoose(S, R, 'Hopper glass', [[-0.1, -0.05], [0.09, -0.07], [0.12, 0.0], [0.04, 0.06], [-0.08, 0.05]], [-0.45 * R.hl, 0.1], 0.8, [(S.rng() - 0.5) * 4, (S.rng() - 0.5) * 4]);
+          if (gl) { gl.noHit = R; gl.noHitT = S.t + 0.5; gl.foShape = 'glass'; out.unshift(gl); }
+          if (n0) { const p = b.getWorldPoint(V(-R.hl - 0.2, 0)); callout(S, 'JUNK EVERYWHERE!', p.x, p.y, true); }
+        }
+        R.fo.spilled = floor ? n0 : 0; R.hopper = []; R.foCrack = 2;
+        return out;
+      } },
+    // GRANDMASTER: the yellow hat comes off and shows its "brain", a wheel of six tools. Without the hat it stops choosing: every
+    // time it may change tool (every 6 s) it grabs one at random. The hat lies on the floor.
+    Grandmaster: { weapon: 'carousel', label: 'Hat', pool: 60, warn: 0.5,
+      feed: (R, q, h) => h.inner ? 0 : h.top ? 1.5 : q.kind === 'chassis' ? 0.4 : (q === R.gmWedge || q === R.gmAxe) ? 0.2 : 0,
+      bend(S, R) { const p = R.body.getPosition(); callout(S, 'HAT WOBBLES!', p.x, p.y, false); say(S, `${R.name}: its hat is knocked askew`, R.id); R.foTilt = 1; },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { const vs = []; for (let k = 0; k < 10; k++) vs.push([Math.cos(k / 10 * TAU) * 0.21, Math.sin(k / 10 * TAU) * 0.21]);
+          const a = S.rng() * TAU; pc = spawnLoose(S, R, 'Hat', vs, [0, 0], 2.5, [Math.cos(a) * 3, Math.sin(a) * 3]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'hat'; } }
+        R.foRandom = true; R.foTilt = 0; R.l4.last = -9;
+        return pc ? [pc] : [];
+      } },
+    // WHALER: the hull splits down the middle and shows the winch drum and the rope. The harpoon still fires, but the winch reels in
+    // at half speed, and the bare rope can be cut (a spinning weapon or a saw across it). A strip of the hull seam lies on the floor.
+    Whaler: { weapon: 'harpoon', label: 'Hull', pool: 95, warn: 0.55, reel: 0.5,
+      feed: (R, q, h) => h.inner ? 0 : q.kind === 'chassis' ? (h.top ? 1.3 : 1) : q.kind === 'armour' ? 0.3 : 0,
+      bend(S, R) { const p = R.body.getPosition(); callout(S, 'HULL CRACKS!', p.x, p.y, false); say(S, `${R.name}: a crack runs along its hull`, R.id); R.foCrack = 1; },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { pc = spawnLoose(S, R, 'Hull seam', [[-0.3, -0.03], [-0.12, -0.05], [0.05, -0.025], [0.3, -0.045], [0.31, 0.02], [0.1, 0.045], [-0.08, 0.02], [-0.3, 0.04]], [0, 0], 2.2, [(S.rng() - 0.5) * 5, (S.rng() - 0.5) * 5]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'seam'; } }
+        R.foReel = this.reel; R.foCut = true; R.foCrack = 2;
+        return pc ? [pc] : [];
+      } },
+    // JUKEBOX: the record crate on its back tips over: the records still in it slide out onto the floor, the crate lies with them.
+    // The loader's arm sat on the crate: it is bent now and reaches 0.25 m instead of 0.7, so Jukebox has to drive right up to a
+    // record on the floor before it can throw again.
+    Jukebox: { weapon: 'jukebox', label: 'Record crate', pool: 50, warn: 0.6, reach: 0.25,
+      feed: (R, q, h) => h.inner ? 0 : q.key === 'record' && q.state === 'stack' ? 1.2 : q.kind === 'chassis' ? (h.top ? 1.2 : 0.5) : q.kind === 'armour' ? 0.4 : 0,
+      bend(S, R) { const p = R.body.getPosition(); callout(S, 'CRATE TILTS!', p.x, p.y, false); say(S, `${R.name}: the record crate is tilting`, R.id); R.foTilt = 1; },
+      pop(S, R, h, floor) {
+        const st = R.l4, b = R.body, stack = R.records.filter(q => q.state === 'stack' && q.attached && !q.gone), n = stack.length, out = [];
+        stack.forEach((q, k) => { // they slide out behind it, fanned out
+          if (q.joint) { S.world.destroyJoint(q.joint); q.joint = null; }
+          const an = Math.PI + (k - (n - 1) / 2) * 0.62, r = R.hl + 0.38, wp = b.getWorldPoint(V(Math.cos(an) * r, Math.sin(an) * r)), at = inArena(S, wp.x, wp.y, 0.22);
+          q.attached = false; q.state = 'floor'; q.top = false; jukeFilter(q, 'free'); q.body.setBullet(true); q.body.setTransform(V(at[0], at[1]), q.body.getAngle());
+          const v = b.getLinearVelocity(), dv = b.getWorldVector(V(Math.cos(an), Math.sin(an))); q.body.setLinearVelocity(V(v.x + dv.x * 1.2, v.y + dv.y * 1.2)); q.body.setAngularVelocity(0);
+          if (!S.debris.includes(q)) S.debris.push(q); });
+        let pc = null;
+        if (floor) { pc = spawnLoose(S, R, 'Record crate', [[-0.16, -0.15], [0.16, -0.15], [0.16, 0.15], [-0.16, 0.15]], [st.stackAt[0] - 0.05, 0], 3.5, [b.getWorldVector(V(-1, 0)).x * 2.5, b.getWorldVector(V(-1, 0)).y * 2.5]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'crate'; pc.body.setLinearDamping(3); pc.body.setAngularDamping(3); } }
+        R.fo.spilled = n; R.foTilt = 0; R.foCrate = 'gone'; R.foReach = this.reach;
+        return pc ? [pc] : [];
+      } },
+    // ---- step 3 (T69): the last six of the first 15. New in step 3: several pieces per robot (count, pieceLabel, pop's idx),
+    // touch(S, R, piece, part): a robot part touched a loose piece of R's; tick(S, R): every step (foStep; exposed parts that act on
+    // whoever touches them use foContacts); foStick: a piece that sticks in the other robot.
+    // POGO: the round casing over the spring bursts in two halves; the gold spring uncoils across the floor. Pogo can't jump any
+    // more (it drives in and shoves with its skid plate). Anyone who drives into the spring on the floor gets bounced (mildly).
+    Pogo: { weapon: 'pogo', label: 'Casing', pool: 70, warn: 0.6, bounce: 38, bounceAir: 0.3, bounceCd: 1.2, hop: { T: 0.45, P: 1300, Emax: 1000, range: 1.6, near: 0.9, cool: 1.1, wave: 0.6, dmgK: 0.4 }, // (T71c: the stub of spring left on the mount: short weak hops)
+      feed: (R, q, h) => h.inner ? (q === R.leg ? 0.8 : 0) : h.top ? 1.3 : q.kind === 'chassis' ? 0.6 : q.kind === 'armour' ? 0.3 : 0,
+      bend(S, R) { const p = R.body.getPosition(); callout(S, 'CASING CRACKS!', p.x, p.y, false); say(S, `${R.name}: the spring casing cracks`, R.id); R.foCrack = 1; },
+      pop(S, R, h, floor) {
+        const out = [], b = R.body, r = Math.min(R.hw, R.hl) * 0.8;
+        if (floor) {
+          for (const sg of [-1, 1]) { const vs = []; for (let k = 0; k <= 6; k++) { const a = sg * (k / 6) * Math.PI; vs.push([Math.cos(a) * r * 0.5 + 0.0, Math.sin(a) * r * 0.5 * 1.0]); }
+            const hv = vs.map(v => [v[0], v[1] * 0.9]), a = S.rng() * TAU, pc = spawnLoose(S, R, 'Casing half', sg < 0 ? hv.reverse() : hv, [0, sg * r * 0.2], 2.2, [Math.cos(a) * 3 + sg * 0, Math.sin(a) * 3]);
+            if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'casing'; pc.body.setLinearDamping(2.5); out.push(pc); } }
+          const a = S.rng() * TAU, L2 = 0.5, sp = spawnLoose(S, R, 'Spring', [[-L2, -0.035], [L2, -0.035], [L2, 0.035], [-L2, 0.035]], [0, 0], 1.6, [Math.cos(a) * 2.2, Math.sin(a) * 2.2]);
+          if (sp) { sp.noHit = R; sp.noHitT = S.t + 1.0; sp.foShape = 'spring'; sp.body.setLinearDamping(3.5); sp.body.setAngularDamping(4); sp.cd = {}; out.push(sp); }
+        }
+        R.foNoJump = true; R.foHop = this.hop; R.foCrack = 0; const st = R.l4; if (st.mode !== 'air') { st.mode = 'idle'; st.E = 0; }
+        return out;
+      },
+      touch(S, R, pc, q) { // the loose spring bounces whoever drives into it (its own robot too)
+        if (pc.foShape !== 'spring') return; const Q = q.robot; if (!Q.alive || Q.airborne > 0 || S.t < (pc.cd[Q.id] || 0)) return;
+        pc.cd[Q.id] = S.t + this.bounceCd;
+        const sp = pc.body.getPosition(), qp = Q.body.getWorldCenter(); let ux = qp.x - sp.x, uy = qp.y - sp.y; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
+        const imp = this.bounce * Math.min(1.4, Q.body.getMass() / 100); knock(Q, ux * imp, uy * imp); Q.airborne = this.bounceAir; Q.airMax = this.bounceAir; Q.flipChance = 0; Q.lifted = Math.max(Q.lifted, 0.2);
+        pc.body.applyLinearImpulse(V(-ux * 3, -uy * 3), sp, true);
+        S.fx.push({ type: 'boing', x: sp.x, y: sp.y }); callout(S, 'BOING!', qp.x, qp.y, false); foEv(R, 'bounce'); foEv(R, Q === R ? 'bounceOwn' : 'bounceOther');
+      } },
+    // BLACKSMITH: the dark hood comes off and shows the glowing forge. Whoever touches Blacksmith now gets burnt (a little, all the
+    // time it touches), but with the hood off the forge overheats: every ~12 s of work it has to stop hammering for 3 s.
+    Blacksmith: { weapon: 'smith', label: 'Hood', pool: 150, warn: 0.6, burn: 5, heatT: 12, pauseT: 3,
+      feed: (R, q, h) => h.inner ? 0 : h.top ? 1.3 : q.kind === 'chassis' ? 0.5 : q.kind === 'armour' ? 0.3 : 0,
+      bend(S, R) { const p = R.body.getPosition(); callout(S, 'HOOD DENTED!', p.x, p.y, false); say(S, `${R.name}: the hood over its forge is coming loose`, R.id); R.foTilt = 1; },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { const a = S.rng() * TAU; pc = spawnLoose(S, R, 'Hood', [[-0.2, -0.17], [0.17, -0.15], [0.2, 0.15], [-0.2, 0.17]], [-0.56 * R.hl, 0], 4, [Math.cos(a) * 3, Math.sin(a) * 3]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'hood'; pc.body.setLinearDamping(2.5); } }
+        R.foForge = 1; R.foHeat = 0; R.foPause = 0; R.foTilt = 0;
+        return pc ? [pc] : [];
+      },
+      tick(S, R) {
+        if (!R.foForge || !R.alive) return;
+        if (R.foPause > 0) { R.foPause -= DT; if (R.foPause <= 0) { R.foHeat = 0; const p = R.body.getPosition(); callout(S, 'COOLED', p.x, p.y, false); } }
+        else { R.foHeat += DT / this.heatT; if (R.foHeat >= 1) { R.foPause = this.pauseT; letGo(S, R, 0); R.swing = 0; foEv(R, 'overheat'); const p = R.body.getPosition(); callout(S, 'OVERHEAT!', p.x, p.y, true); say(S, `${R.name}: the bare forge overheats, it has to stop hammering`, R.id, true); } }
+        const seen = new Set();
+        for (const [q, wp] of foContacts(S, R)) { const T = q.robot; if (seen.has(T)) continue; seen.add(T); // the open forge burns whatever leans on it
+          const lp = q.body.getLocalPoint(wp); hit(S, q, this.burn * DT, { src: R, cause: 'forge', lp: [lp.x, lp.y], blp: q.body === T.body ? [lp.x, lp.y] : null, x: wp.x, y: wp.y, ignoreThr: true, pen: 0.5 }); q.heat = (q.heat || 0) + 6 * DT;
+          foEv(R, 'burnS', DT); if (S.step % 6 === 0) S.fx.push({ type: 'spark', x: wp.x, y: wp.y, power: 8 }); }
+      } },
+    // LODESTONE: the copper coil unwinds: a thin bare magnet core is left, it pulls half as hard. The loose wire on the floor tangles
+    // the tracks or wheels of whoever drives into it (its own too) for a moment.
+    Lodestone: { weapon: 'lodestone', label: 'Coil', pool: 55, warn: 0.6, pull: 0.5, tie: 1.2, cd: 2.5,
+      feed: (R, q, h) => h.inner ? (q === R.coil ? 1 : 0) : h.top ? 1 : q.kind === 'chassis' ? (h.blp && h.blp[0] > 0 ? 0.7 : 0.3) : q === R.tool ? 0.3 : 0,
+      bend(S, R) { const p = R.body.getPosition(); callout(S, 'COIL SPARKS!', p.x, p.y, false); say(S, `${R.name}: its magnet coil starts to unwind`, R.id); R.foCrack = 1; },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { const a = S.rng() * TAU; pc = spawnLoose(S, R, 'Copper wire', [[-0.45, -0.03], [0.45, -0.03], [0.45, 0.03], [-0.45, 0.03]], [0.55 * R.hl, 0], 1.2, [Math.cos(a) * 2.5, Math.sin(a) * 2.5]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 1.0; pc.foShape = 'wire'; pc.noMag = true; pc.body.setLinearDamping(3.5); pc.body.setAngularDamping(4); pc.cd = {}; } }
+        R.foPull = this.pull; R.foCrack = 2;
+        return pc ? [pc] : [];
+      },
+      touch(S, R, pc, q) { // the wire wraps round the wheels on that side
+        const Q = q.robot; if (!Q.alive || S.t < (pc.cd[Q.id] || 0) || !Q.slots.length) return;
+        const lp = Q.body.getLocalPoint(pc.body.getPosition()), sd = Math.sign(lp.y) || 1; let n = 0;
+        for (const s of Q.slots) if (Math.sign(s.lp[1]) === sd && alivePart(s.wheel)) { s.tangled = Math.max(s.tangled || 0, this.tie); n++; }
+        if (!n) return; pc.cd[Q.id] = S.t + this.cd;
+        const qp = Q.body.getPosition(); callout(S, 'TANGLED!', qp.x, qp.y, false); foEv(R, 'tangle'); foEv(R, Q === R ? 'tangleOwn' : 'tangleOther');
+      } },
+    // HORNET: the spear tip breaks off: a blunt stump is left, it can only shove. If the tip broke in the other robot it stays stuck
+    // there and keeps hurting it a little (1.2 damage a second on its hull); else it lies on the floor.
+    Hornet: { weapon: 'spear', label: 'Spear tip', pool: 140, warn: 0.6, sting: 0.6, every: 0.5, bash: 20, bashK: 45, lunge: 2.6, stumpSharp: 2.0, // (T71c: the stump is a jagged broken shaft: it still pierces a little (sharpness 2.0, the spear 3.2), and a lunge that lands bashes: 20 and a shove)
+      feed: (R, q) => q === R.tool ? 1 : 0, dealt: (R, d, cause) => cause === 'spear' ? 0.3 : 0, // the tip wears from what it hits, too
+      bend(S, R) { const q = R.tool; if (!q || !q.attached) return; const p = R.body.getWorldPoint(V(R.hl + 0.4, 0)); callout(S, 'TIP CHIPPED!', p.x, p.y, false); say(S, `${R.name}: the spear tip is chipped`, R.id); R.foChip = 1; },
+      pop(S, R, h, floor) {
+        const q = R.tool; if (!q || !q.attached) return [];
+        const vs = q.vBase || q.v0 || q.verts, tipX = Math.max(...vs.map(v => v[0])), hl = R.hl, sw = Math.max(...vs.filter(v => Math.abs(v[0] - hl) < 0.01).map(v => Math.abs(v[1]))) || 0.06;
+        let pc = null;
+        if (floor) {
+          const L0 = 0.2, tv = [[-L0 / 2, -0.035], [L0 / 2, 0], [-L0 / 2, 0.035]], wp = R.body.getWorldPoint(V(tipX - L0 / 2, 0)), lp = R.body.getLocalPoint(wp);
+          pc = spawnLoose(S, R, 'Spear tip', tv, [lp.x, lp.y], 0.8, [0, 0]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'tip'; pc.body.setTransform(wp, R.body.getAngle());
+            const tw = R.body.getWorldPoint(V(tipX - 0.03, 0)), E = h.into || ((h.src && h.src !== R) ? h.src : R.enemy);
+            const inE = E && E.alive && partsAt(S, tw.x, tw.y, 0.09, R).some(p2 => p2.robot === E && p2.body === E.body);
+            if (inE) { foStick(S, pc, E, tw); foEv(R, 'stuck'); callout(S, 'STUCK IN!', tw.x, tw.y, true); say(S, `${R.name}'s spear tip breaks off and stays stuck in ${E.name}`, R.id, true); }
+            else { const a = S.rng() * TAU; pc.body.setLinearVelocity(V(Math.cos(a) * 2.5, Math.sin(a) * 2.5)); } } }
+        const stump = [[hl, -sw], [hl + 0.09, -sw * 0.85], [hl + 0.12, -sw * 0.3], [hl + 0.12, sw * 0.3], [hl + 0.09, sw * 0.85], [hl, sw]];
+        q.mass = q.mass * 0.6; q.vBase = null; q.kinks = []; q.kinkSum = 0; q.state = ''; q.bends = null; wRefit(R, q, stump); q.dents = []; q.cracks = []; q.grooves = []; wRebuild(q);
+        q.key = 'stump'; q.label = 'Spear stump'; q.sharp = this.stumpSharp; q.home = stump.map(v => v.slice()); R.foChip = 0; R.foBash = true;
+        return pc ? [pc] : [];
+      },
+      tick(S, R) { // the stuck tip keeps hurting the robot it is in
+        const q0 = R.tool; // T71c: a lunge that lands with the blunt stump bashes the robot (once a lunge): a dent and a shove
+        if (q0 && q0.attached && q0.key === 'stump' && R.alive) { if (!(R.dash > 0)) R.foBashed = false;
+          else if (!R.foBashed) for (let ce = q0.body.getContactList(); ce; ce = ce.next) { const cc = ce.contact; if (!cc.isTouching()) continue;
+            const f1 = cc.getFixtureA(), f2 = cc.getFixtureB(), mine = (f1.getUserData() || {}).part === q0 ? f1 : (f2.getUserData() || {}).part === q0 ? f2 : null; if (!mine) continue;
+            const u = ((mine === f1 ? f2 : f1).getUserData() || {}); if (!u.part || !u.part.attached || u.part.robot === R || !u.part.robot.alive) continue;
+            const wm = cc.getWorldManifold(null); if (!wm || !wm.points.length) continue; const cp = wm.points[0], T = u.part.robot, lp = u.part.body.getLocalPoint(cp), fw = R.body.getWorldVector(V(1, 0)), m = clamp(R.body.getMass() / T.body.getMass(), 0.7, 1.3);
+            hit(S, u.part, this.bash, { src: R, cause: 'bash', lp: [lp.x, lp.y], blp: u.part.body === T.body ? [lp.x, lp.y] : null, x: cp.x, y: cp.y, pen: 1.2 }); knock(T, fw.x * this.bashK * m * ARC.knock, fw.y * this.bashK * m * ARC.knock);
+            R.foBashed = true; S.fx.push({ type: 'punch', x: cp.x, y: cp.y, power: 18 }); callout(S, 'BASH!', cp.x, cp.y, false); foEv(R, 'bash'); break; } }
+        for (const pc of R.fo.pieces) { const T = pc.stuckIn; if (!T || !T.alive) continue;
+          if (S.t - (pc.lastSting || pc.stuckT) < this.every) continue; pc.lastSting = S.t;
+          const wp = pc.body.getPosition(), lp = T.body.getLocalPoint(wp); hit(S, T.chassis, this.sting, { src: R, cause: 'tip', lp: [lp.x, lp.y], blp: [lp.x, lp.y], x: wp.x, y: wp.y, ignoreThr: true, pen: 0.3 }); foEv(R, 'stings'); }
+      } },
+    // TARANTULA: its legs come off one at a time (up to three, all on the side that takes the hits), leaving sparking stumps. One
+    // gone: it limps; two gone on one side: it turns in circles; three: that side drags on the floor. The legs stay on the floor.
+    Tarantula: { weapon: 'fangs', label: 'Leg', count: 3, pool: 60, nextK: 1.4, warn: 0.6, slow: [1, 0.9, 0.8, 0.6],
+      pieceLabel: k => ['First leg', 'Second leg', 'Third leg'][k] || 'Leg',
+      feed: (R, q, h) => h.inner ? 0 : q.kind === 'wheel' ? 1 : q.kind === 'chassis' ? (h.blp && Math.abs(h.blp[1]) > 0.5 * R.hw ? 0.6 : 0.2) : q.kind === 'armour' ? 0.4 : 0,
+      bend(S, R) { const p = R.body.getPosition(); callout(S, 'LEG BUCKLES!', p.x, p.y, false); say(S, `${R.name}: a leg joint is buckling`, R.id); },
+      pop(S, R, h, floor, idx) {
+        if (R.foSide == null) R.foSide = h.blp && Math.abs(h.blp[1]) > 0.01 ? Math.sign(h.blp[1]) : h.part && h.part.slot ? h.part.slot.side : S.rng() < 0.5 ? -1 : 1;
+        const ord = s => (s.side === R.foSide ? 0 : 10) + (s.lp[0] > 0 ? 0 : s.lp[0] < 0 ? 1 : 2); // front, rear, middle; that side first
+        const s = R.slots.filter(s2 => s2.wheel && s2.wheel.attached).sort((a, b) => ord(a) - ord(b))[0];
+        R.foLegs = (R.foLegs || 0) + 1; R.foStumps = R.foStumps || []; if (!s) return [];
+        R.foStumps.push([s.lp[0], s.side]); const q = s.wheel;
+        if (!floor) { R.body.destroyFixture(q.fx); q.attached = false; s.wheel = null; q.gone = true; return []; } // spec.flyoffGone: the leg is simply not there
+        const out = R.body.getWorldVector(V(0, s.side)); detach(S, q, [out.x * 2, out.y * 2]); q.foShape = 'leg'; q.legSide = s.side; q.noHit = R; q.noHitT = S.t + 0.5;
+        return [q];
+      } },
+    // HYDRA: three heads; the two side heads can be cut off, one by one, leaving sparking stumps. Fewer heads, fewer bites: the strike
+    // arm waits longer between strikes (x1.4 with one side head gone, x2 with both). A stump zaps whoever touches it.
+    Hydra: { weapon: 'hydra', label: 'Head', count: 2, pool: 150, nextK: 1.2, warn: 0.6, wait: [1, 1.4, 2], zap: 2, zapStun: 0.15, zapCd: 2,
+      pieceLabel: k => k ? 'Second head' : 'Side head',
+      feed: (R, q, h) => h.inner ? 0 : q.key === 'hydra' ? 0.5 : (q.kind === 'chassis' || q.kind === 'armour') ? (h.top ? 0.6 : h.blp && h.blp[0] > 0.2 * R.hl ? 0.8 : 0.2) : 0,
+      bend(S, R) { const p = R.body.getWorldPoint(V(R.hl * 0.6, 0)); callout(S, 'NECK CRACKS!', p.x, p.y, false); say(S, `${R.name}: a side neck is cracking`, R.id); },
+      pop(S, R, h, floor, idx) {
+        R.foHeadOff = R.foHeadOff || [false, false];
+        let k = h.blp && Math.abs(h.blp[1]) > 0.01 ? (h.blp[1] < 0 ? 0 : 1) : idx; if (R.foHeadOff[k]) k = 1 - k; R.foHeadOff[k] = true; // the side that was hit
+        const sg = k ? 1 : -1, mp = [R.hl * 0.62, sg * R.hw * 0.62]; R.foBite = this.wait[R.foHeadOff.filter(Boolean).length]; R.foZapT = R.foZapT || [0, 0];
+        let pc = null;
+        if (floor) { const out = R.body.getWorldVector(V(0.5, sg)); pc = spawnLoose(S, R, 'Hydra head', [[-0.1, -0.08], [0.06, -0.1], [0.13, -0.03], [0.13, 0.03], [0.06, 0.1], [-0.1, 0.08]], [mp[0] + 0.12, mp[1] + sg * 0.08], 2.5, [out.x * 3, out.y * 3]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'head'; pc.body.setLinearDamping(2.5); } }
+        return pc ? [pc] : [];
+      },
+      tick(S, R) { // a sparking stump zaps whoever touches it
+        if (!R.foHeadOff || !R.alive) return;
+        for (const [q, wp] of foContacts(S, R)) for (let k = 0; k < 2; k++) { if (!R.foHeadOff[k] || S.t < R.foZapT[k]) continue;
+          const sp = R.body.getWorldPoint(V(R.hl * 0.62, (k ? 1 : -1) * R.hw * 0.62)); if (Math.hypot(wp.x - sp.x, wp.y - sp.y) > 0.25) continue;
+          R.foZapT[k] = S.t + this.zapCd; const T = q.robot, lp = q.body.getLocalPoint(wp);
+          hit(S, q, this.zap, { src: R, cause: 'zap', lp: [lp.x, lp.y], blp: q.body === T.body ? [lp.x, lp.y] : null, x: wp.x, y: wp.y, ignoreThr: true, pen: 0.4 }); T.stun = Math.max(T.stun, this.zapStun);
+          S.fx.push({ type: 'spark', x: wp.x, y: wp.y, power: 30 }); callout(S, 'ZAP!', wp.x, wp.y, false); foEv(R, 'zap'); }
+      } },
+    // ---- batch A of all robots (T71a, 28 Nov): Forklift, Mincer, Scythe, Snapjaw, Thumper, Wrecker. Kev: "implement these changes to all
+    // robots go all out". Each loses its own kind of piece in its own way, shows a new inside, and fights differently without it.
+    // FORKLIFT: the counterweight on its tail drops off (14 kg of its 54 kg frame) and shows the little engine that drives the lift.
+    // Without the weight it can't hold a robot up on its forks (it would tip onto its nose): it flicks them off the forks at once
+    // instead of carrying them, and a robot much heavier than itself (over 1.25x) makes it nose-dive. The block lies on the floor: a heavy lump.
+    Forklift: { weapon: 'lifter', label: 'Counterweight', pool: 70, warn: 0.6, cwM: 14, flickK: 60, heavyK: 1.25,
+      feed: (R, q, h) => h.inner ? 0 : q.kind === 'armour' && /^Rear/.test(q.label) ? 1.2 : q.kind === 'chassis' ? (h.blp && h.blp[0] < -0.3 * R.hl ? 1.2 : h.top ? 0.7 : 0.2) : 0,
+      bend(S, R) { const p = R.body.getWorldPoint(V(-R.hl, 0)); callout(S, 'WEIGHT SAGS!', p.x, p.y, false); say(S, `${R.name}: the counterweight hangs off one bolt`, R.id); R.foTilt = 1; },
+      pop(S, R, h, floor) {
+        const C = R.chassis, b = R.body, m = this.cwM; let pc = null;
+        if (C.fx) { C.mass = Math.max(10, C.mass - m); C.fx.setDensity(C.mass / Math.abs(area(C.verts))); b.resetMassData(); }
+        if (floor) { const hw = R.hw * 0.78; pc = spawnLoose(S, R, 'Counterweight', [[-0.09, -hw], [0.09, -hw], [0.11, -hw + 0.04], [0.11, hw - 0.04], [0.09, hw], [-0.09, hw]], [-R.hl - 0.04, 0], m, [b.getWorldVector(V(-1, 0)).x * 1.2, b.getWorldVector(V(-1, 0)).y * 1.2]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.8; pc.foShape = 'weight'; pc.body.setLinearDamping(5); pc.body.setAngularDamping(6); } }
+        if (R.carry) { if (R.carry.joint) S.world.destroyJoint(R.carry.joint); R.carry = null; R.cool = 1.0; }
+        R.foFlick = true; R.foTilt = 0;
+        return pc ? [pc] : [];
+      } },
+    // MINCER: one grinder disc flies off its spindle and skids away across the floor, still spinning: for a few seconds it bites
+    // whatever it touches (its own robot too), then it lies there. Left: the bare spindle, its drive gear and the torn belt. The other
+    // grinder gets all the motor (1.2x spin), and Mincer comes in crabwise, the good grinder first; no more pinching between two saws.
+    Mincer: { weapon: 'twinsaw', label: 'Grinder disc', pool: 110, warn: 0.6, spinK: 1.2, bite: 9, crab: 1.1,
+      feed: (R, q, h) => h.inner ? 0 : q.key === 'twinsaw' ? 1 : q.kind === 'chassis' && h.blp && h.blp[0] > 0.4 * R.hl ? 0.3 : h.top ? 0.2 : 0,
+      dealt: (R, d, cause) => cause === 'twinsaw' ? 0.12 : 0, // grinding wears the disc on its spindle
+      watch: R => { const t = R.twins.filter(q => q.attached); return t.length === 2 ? t.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] : null; },
+      bend(S, R) { const q = R.twins.filter(x => x.attached).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; if (!q) return; q.foWob = 1; const p = q.body.getPosition(); callout(S, 'DISC WOBBLES!', p.x, p.y, false); say(S, `${R.name}: a grinder disc wobbles on its spindle`, R.id); },
+      pop(S, R, h, floor) {
+        const live = R.twins.filter(q => q.attached); if (live.length < 2) return [];
+        let q = live.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+        if (Math.abs(live[0].hp / live[0].maxHp - live[1].hp / live[1].maxHp) < 0.05 && h.blp) q = live.find(x => Math.sign(x.mount[1]) === Math.sign(h.blp[1])) || q;
+        const keep = live.find(x => x !== q), sd = Math.sign(q.mount[1]), w0 = q.dir * R.buzzMax * 0.9; // it flies off at full spin
+        R.foSpindle = q.mount.slice(); R.foOne = Math.sign(keep.mount[1]); R.buzzMax *= this.spinK; q.foWob = 0;
+        const out = R.body.getWorldVector(V(1.2, 0.5 * sd));
+        detach(S, q, [out.x * 2, out.y * 2]); // it skids off forwards, into the fight q.hp = Math.max(1, q.hp); q.label = 'Grinder disc';
+        if (!floor) { q.gone = true; S.debris.splice(S.debris.indexOf(q), 1); S.world.destroyBody(q.body); return []; }
+        q.body.setAngularVelocity(w0); q.body.setAngularDamping(0.2); q.body.setLinearDamping(1.6); q.foShape = 'disc'; q.noHit = R; q.noHitT = S.t + 0.4; q.cd = {};
+        return [q];
+      },
+      tick(S, R) { // the loose disc bites while it still spins
+        for (const pc of R.fo.pieces) { if (pc.foShape !== 'disc') continue; const sb = pc.body, w = Math.abs(sb.getAngularVelocity()); if (w < 15) continue; const sf = Math.min(1, w / 100);
+          for (let ce = sb.getContactList(); ce; ce = ce.next) { const c = ce.contact; if (!c.isTouching()) continue;
+            const fo = c.getFixtureA().getBody() === sb ? c.getFixtureB() : c.getFixtureA(), u = fo.getUserData() || {}; if (!u.part || !u.part.attached || !u.part.robot.alive) continue;
+            const wm = c.getWorldManifold(null); if (!wm || !wm.points.length) continue; const cp = wm.points[0], T = u.part.robot, lp = u.part.body.getLocalPoint(cp);
+            hit(S, u.part, this.bite * DT * sf, { src: T === R ? null : R, cause: 'loosesaw', lp: [lp.x, lp.y], blp: u.part.body === T.body ? [lp.x, lp.y] : null, x: cp.x, y: cp.y, ignoreThr: true, pen: 0.5 });
+            sb.applyAngularImpulse(-Math.sign(sb.getAngularVelocity()) * 0.004, true); foEv(R, T === R ? 'biteOwnS' : 'biteOtherS', DT);
+            if (S.step % 4 === 0) S.fx.push({ type: 'spark', x: cp.x, y: cp.y, power: 10 }); } }
+      } },
+    // SCYTHE: the curved blade snaps off the end of its arm. A bare steel pole is left: it can't cut any more, so it stops wiping to
+    // and fro and swats instead: it waits until a robot is in reach, then one hard swing that knocks it away spinning. The blade lies
+    // on the floor.
+    Scythe: { weapon: 'sweeper', label: 'Scythe blade', pool: 125, warn: 0.6, swat: 70, spinImp: 22, cool: 1.0, dmg: 15, // (T71c: the torn end of the pole rakes: 15 a swat, was 5; cool 1.0, was 1.3)
+      feed: (R, q, h) => h.inner ? 0 : q === R.sweep ? 1 : 0,
+      dealt: (R, d, cause) => cause === 'sweeper' ? 0.2 : 0, // cutting hard steel chips the blade
+      watch: R => R.sweep,
+      bend(S, R) { const q = R.sweep; if (!q || !q.attached) return; q.foChip = 1; const p = q.body.getWorldPoint(V(0.5, 0)); callout(S, 'BLADE CRACKS!', p.x, p.y, false); say(S, `${R.name}: a crack runs across the scythe blade`, R.id); },
+      pop(S, R, h, floor) {
+        const q = R.sweep; if (!q || !q.attached) return [];
+        let pc = null;
+        if (floor) { const wp = q.body.getWorldPoint(V(0.5, 0)), lp = R.body.getLocalPoint(wp), tv = q.body.getLinearVelocityFromWorldPoint(wp), rv = R.body.getLinearVelocityFromWorldPoint(wp);
+          pc = spawnLoose(S, R, 'Scythe blade', [[-0.14, -0.075], [0.1, -0.06], [0.16, -0.01], [0.13, 0.03], [-0.14, 0.02]], [lp.x, lp.y], 3, [(tv.x - rv.x) * 0.3, (tv.y - rv.y) * 0.3]);
+          if (pc) { pc.body.setTransform(wp, q.body.getAngle()); pc.noHit = R; pc.noHitT = S.t + 0.5; pc.foShape = 'scythe'; } }
+        const pole = [[0, -0.03], [0.37, -0.034], [0.4, 0], [0.37, 0.034], [0, 0.03]];
+        q.mass = 4; q.sharp = 0.5; q.vBase = null; q.kinks = []; q.kinkSum = 0; q.state = ''; q.bends = null; wRefit(R, q, pole); q.dents = []; q.cracks = []; q.grooves = []; wRebuild(q); q.label = 'Bare pole'; q.bare = true; q.foChip = 0;
+        q.hp = Math.max(q.hp, q.maxHp * 0.4); R.foBat = true; R.swingT = 0;
+        return pc ? [pc] : [];
+      } },
+    // SNAPJAW: the cover over its hydraulic ram pops off and the hose under it splits. The jaws lose pressure: they can't hold a
+    // robot any more, so Snapjaw chomps (a short bite, let go, bite again) instead of grabbing and dragging it to a wall. The split
+    // hose spits oil out between the jaws when they bite (a small puddle, at most one every 2 s): the robot in front of it slides in it
+    // (and Snapjaw too when it drives over it). The cover lies on the floor.
+    Snapjaw: { weapon: 'crusher', label: 'Ram cover', pool: 110, warn: 0.6, hold: 0.45, cool: 0.35, crushK: 0.7, drip: 2, oilR: 0.25, oilT: 5,
+      feed: (R, q, h) => h.inner ? (q === R.wmotor ? 1 : 0) : h.top ? 1.2 : q === R.tool ? 0.5 : q.kind === 'chassis' ? (h.blp && h.blp[0] > 0 ? 0.5 : 0.2) : q.kind === 'armour' ? 0.2 : 0,
+      bend(S, R) { const p = R.body.getWorldPoint(V(0.2 * R.hl, 0)); callout(S, 'HOSE BULGES!', p.x, p.y, false); say(S, `${R.name}: the cover over its hydraulic ram is coming loose`, R.id); R.foTilt = 1; },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { const a = S.rng() * TAU; pc = spawnLoose(S, R, 'Ram cover', [[-0.15, -0.11], [0.13, -0.11], [0.16, -0.07], [0.16, 0.07], [0.13, 0.11], [-0.15, 0.11]], [0.15 * R.hl, 0], 2.5, [Math.cos(a) * 3, Math.sin(a) * 3]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'cover'; pc.body.setLinearDamping(2.5); } }
+        if (R.grab) { if (R.grab.joint) S.world.destroyJoint(R.grab.joint); R.grab = null; R.cool = 0.5; }
+        R.foLeak = true; R.foDrip = S.t + 1; R.foTilt = 0;
+        return pc ? [pc] : [];
+      },
+      tick(S, R) {
+        if (!R.foLeak || !R.alive || !R.fo.off) return;
+        if (R.grab && S.t >= R.foDrip && R.airborne <= 0) { R.foDrip = S.t + this.drip; const p = R.body.getWorldPoint(V(R.hl + 0.1, 0)); S.oils.push({ x: p.x, y: p.y, r: this.oilR, life: this.oilT, owner: R, fo: true }); foEv(R, 'drips'); }
+        for (const Q of S.robots) if (Q.alive && Q.airborne <= 0) { const qp = Q.body.getPosition(); if (S.oils.some(o => o.owner === R && o.fo && Math.hypot(qp.x - o.x, qp.y - o.y) < o.r + 0.1)) foEv(R, Q === R ? 'oilOwnS' : 'oilOtherS', DT); }
+      } },
+    // THUMPER: the axe head flies off the handle and bites into the floor (it barely moves: a spike to drive round). The broken handle
+    // is a jagged steel tube: Thumper stabs with it, quick and short (about three stabs for one axe blow), small hits that go through
+    // armour, instead of one big slow chop.
+    Thumper: { weapon: 'hammer', label: 'Axe head', pool: 95, warn: 0.6, dmg: 10, swingT: 0.12, coolT: 0.35, recT: 0.25, reach: 0.2,
+      feed: (R, q, h) => h.inner ? (q === R.arm ? 1 : 0) : h.top ? 0.5 : q.kind === 'chassis' ? 0.1 : 0,
+      dealt: (R, d, cause) => cause === 'hammer' ? 0.3 : 0, // every blow on hard metal loosens the head on its handle
+      bend(S, R) { R.foLoose = 1; const p = R.body.getWorldPoint(V(R.hl * 0.3, 0)); callout(S, 'HEAD LOOSE!', p.x, p.y, false); say(S, `${R.name}: the axe head wobbles on its handle`, R.id); },
+      pop(S, R, h, floor) {
+        let pc = null;
+        const s = R.swing > 0 ? 1 - R.swing / 0.2 : R.recover > 0 ? R.recover / 0.6 : 0, hx = -0.12 + (R.hl + 0.44) * s;
+        if (floor) { const a = S.rng() * TAU; pc = spawnLoose(S, R, 'Axe head', [[-0.05, -0.16], [0.06, -0.12], [0.07, 0], [0.06, 0.12], [-0.05, 0.16]], [hx, 0], 5, [Math.cos(a) * 3 + R.body.getWorldVector(V(1, 0)).x * 2, Math.sin(a) * 3 + R.body.getWorldVector(V(1, 0)).y * 2]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'axehead'; pc.body.setLinearDamping(7); pc.body.setAngularDamping(8); } }
+        R.foJab = true; R.foLoose = 0; R.swing = 0; R.recover = floor ? this.recT : 0;
+        return pc ? [pc] : [];
+      } },
+    // WRECKER: the chain snaps and the spiked ball flies off: it rolls on across the floor (a heavy ball that hardly slows down, a
+    // moving obstacle for both). A short end of broken chain is left on the arm: it still spins, and when it whips into a robot it
+    // wraps round it (LASSOED!), drags it round for 0.8 s and flings it away.
+    Wrecker: { weapon: 'flail', label: 'Flail ball', pool: 110, warn: 0.6, wrapT: 0.8, wrapCd: 2.2, fling: 40, flingDmg: 10, // (T71c: the fling hurts: 10)
+      feed: (R, q, h) => h.inner ? 0 : q === R.ball && q.key === 'ball' ? 1 : 0,
+      dealt: (R, d, cause) => cause === 'flail' ? 0.18 : 0, // every hit strains the chain
+      watch: R => R.ball && R.ball.key === 'ball' ? R.ball : null,
+      bend(S, R) { R.foLink = 1; const p = R.ball.body.getPosition(); callout(S, 'LINK STRETCHED!', p.x, p.y, false); say(S, `${R.name}: a link of the flail chain is pulling open`, R.id); },
+      pop(S, R, h, floor) {
+        const q = R.ball; if (!q || !q.attached || q.key !== 'ball' || !R.flailArm) return [];
+        const out = [], arm = R.flailArm, v = q.body.getLinearVelocity();
+        detach(S, q, [v.x * 0.15, v.y * 0.15]); q.hp = Math.max(1, q.hp);
+        if (floor) { q.body.setLinearDamping(0.35); q.body.setAngularDamping(0.3); q.fx.setRestitution(0.55); q.foShape = 'ball'; q.noHit = R; q.noHitT = S.t + 0.5; q.label = 'Flail ball'; out.push(q); }
+        else { q.gone = true; S.debris.splice(S.debris.indexOf(q), 1); S.world.destroyBody(q.body); }
+        const tip = arm.getWorldPoint(V(0.4, 0)), d = arm.getWorldVector(V(1, 0)), cp = V(tip.x + d.x * 0.22, tip.y + d.y * 0.22);
+        const cb = S.world.createBody({ type: 'dynamic', position: cp, bullet: true, linearDamping: 0.3, angularDamping: 0.3 });
+        cb.setLinearVelocity(arm.getLinearVelocityFromWorldPoint(cp));
+        const hx = []; for (let k = 0; k < 6; k++) hx.push([Math.cos(k / 6 * TAU) * 0.05, Math.sin(k / 6 * TAU) * 0.05]);
+        const ce = foPart(S, R, 'chainend', 'Chain end', 'weapon', hx, { mass: 1.5, hp: 110, sharp: 0.9, tough: 0.3, rest: 0.2, body: cb, z: 2 });
+        ce.sep = true; ce.home = hx.map(p => [p[0] + R.hl + 0.25, p[1]]);
+        R.rope = S.world.createJoint(pl.DistanceJoint({ frequencyHz: 0, dampingRatio: 0 }, arm, cb, tip, cp)); ce.joint = R.rope; ce.jname = 'rope';
+        R.ball = ce; R.foChain = true; R.foLink = 0;
+        return out;
+      },
+      tick(S, R) { // the broken chain end wraps round whatever it whips into
+        if (!R.foChain) return; const ce = R.ball, W = R.foWrap;
+        if (W) { W.t -= DT;
+          if (W.t <= 0 || !R.alive || !W.T.alive || !ce.attached) { if (W.j) S.world.destroyJoint(W.j); R.foWrap = null; R.foWrapCd = S.t + this.wrapCd;
+            if (R.alive && W.T.alive && R.flailArm) { const a = R.flailArm.getAngle(), sg = Math.sign(R.flailArm.getAngularVelocity() - R.body.getAngularVelocity()) || 1, m = clamp(R.body.getMass() / W.T.body.getMass(), 0.6, 1.4), k = this.fling * m * ARC.knock;
+              knock(W.T, -Math.sin(a) * sg * k, Math.cos(a) * sg * k); const tp = W.T.body.getPosition(); callout(S, 'FLUNG!', tp.x, tp.y, true); foEv(R, 'fling');
+              hit(S, W.T.chassis, this.flingDmg * m, { src: R, cause: 'lasso', x: tp.x, y: tp.y, lp: [0, 0], blp: [0, 0], pen: 1.1 }); } // (T71c: the chain end bites as it rips loose)
+          }
+          return; }
+        if (!R.alive || !ce || !ce.attached || S.t < (R.foWrapCd || 0) || R.bladeW < 7) return;
+        for (let c0 = ce.body.getContactList(); c0; c0 = c0.next) { const c = c0.contact; if (!c.isTouching()) continue;
+          const fo = c.getFixtureA().getBody() === ce.body ? c.getFixtureB() : c.getFixtureA(), u = fo.getUserData() || {}; if (!u.part || !u.part.attached || u.part.robot === R || !u.part.robot.alive) continue;
+          const wm = c.getWorldManifold(null); if (!wm || !wm.points.length) continue; const cp = wm.points[0], T = u.part.robot;
+          const j = S.world.createJoint(pl.RopeJoint({ maxLength: 0.06, collideConnected: false }, ce.body, T.body, ce.body.getPosition(), cp));
+          R.foWrap = { T, j, t: this.wrapT }; callout(S, 'LASSOED!', cp.x, cp.y, true); say(S, `${R.name}'s broken chain wraps round ${T.name}`, R.id); foEv(R, 'lasso'); return; }
+      } },
+    // ---- batch B of all robots (T71b, 28 Nov): Corkscrew, Mauler, Thwacker, Vertigo, Angler, Pincher. Each its own kind of piece, lost its
+    // own way, a new inside, and a different way to fight without it (and a back-up that still wins). Hooks: R.foSmooth, R.foWhip, R.foSting,
+    // R.foTilt, R.foTrawl, R.foSlap; never set with the switch off.
+    // CORKSCREW: the screw thread (the spiral flighting round the auger) strips off and lies on the floor as a coil of steel ribbon. A smooth
+    // hex bar with a chisel point is left: it can't screw itself in and anchor any more. It pins robots against the wall instead and rubs
+    // them with the bare spinning bar: the part it rubs gets hot (it glows, then burns).
+    Corkscrew: { weapon: 'corkscrew', label: 'Screw thread', pool: 125, warn: 0.6, heatK: 32,
+      feed: (R, q, h) => h.inner ? 0 : q === R.auger ? 1 : q.kind === 'chassis' && h.blp && h.blp[0] > 0.5 * R.hl ? 0.3 : 0,
+      dealt: (R, d, cause) => cause === 'auger' ? 0.1 : 0, // drilling wears the thread
+      watch: R => R.auger,
+      bend(S, R) { R.foFray = 1; const p = R.auger.body.getPosition(); callout(S, 'THREAD TEARS!', p.x, p.y, false); say(S, `${R.name}: the screw thread on its drill is tearing loose`, R.id); },
+      pop(S, R, h, floor) {
+        const q = R.auger; if (!q || !q.attached) return [];
+        if (R.grab) { S.world.destroyJoint(R.grab.joint); R.grab = null; } const st = R.l4; st.mode = 'clear'; st.t = 0.6; st.busy = false; st.bite = 0; st.depth = 0;
+        let pc = null;
+        if (floor) { const wp = q.body.getWorldPoint(V(0.12, 0)), lp = R.body.getLocalPoint(wp), sd = S.rng() < 0.5 ? -1 : 1, s2 = R.body.getWorldVector(V(0.3, sd));
+          pc = spawnLoose(S, R, 'Screw thread', [[-0.26, -0.05], [0.26, -0.05], [0.28, 0], [0.26, 0.05], [-0.26, 0.05], [-0.28, 0]], [lp.x, lp.y], 2.4, [s2.x * 4, s2.y * 4]);
+          if (pc) { pc.body.setTransform(wp, q.body.getAngle() + sd * 0.5); pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'thread'; pc.body.setLinearDamping(2.5); } }
+        const bar = [[-0.1, -0.055], [0.26, -0.05], [0.34, 0], [0.26, 0.05], [-0.1, 0.055]];
+        q.vBase = null; q.kinks = []; q.kinkSum = 0; q.state = ''; q.bends = null; wRefit(R, q, bar); q.dents = []; q.cracks = []; q.grooves = []; wRebuild(q);
+        q.label = 'Smooth drill bar'; q.sharp = 0.6; q.home = bar.map(v => [v[0] + R.hl + 0.04, v[1]]); R.foSmooth = true; R.foFray = 0;
+        return pc ? [pc] : [];
+      } },
+    // MAULER: the spiked shell round its flail ball cracks in two. Inside the ball was a coil of light whip chain with a small steel tip: it
+    // uncoils, twice as long as the old chain. Mauler hangs back at whip range and lashes (CRACK!): quick stinging hits, hardly any knock,
+    // instead of closing in to smash. The two spiked half shells lie on the floor spikes up: a wheel or track that rolls over one is punctured.
+    Mauler: { weapon: 'flail', label: 'Spiked shell', pool: 100, warn: 0.6, whipL: 0.85, crack: 14, crackCd: 0.3, crackV: 6, prick: 3, prickCd: 1.5,
+      feed: (R, q, h) => h.inner ? 0 : q === R.ball && q.key === 'ball' ? 1 : 0,
+      dealt: (R, d, cause) => cause === 'flail' ? 0.15 : 0, // every smash cracks the shell a bit more
+      watch: R => R.ball && R.ball.key === 'ball' ? R.ball : null,
+      bend(S, R) { R.foShellCrack = 1; const p = R.ball.body.getPosition(); callout(S, 'SHELL CRACKS!', p.x, p.y, false); say(S, `${R.name}: the spiked shell on its flail ball is cracking`, R.id); },
+      pop(S, R, h, floor) {
+        const q = R.ball; if (!q || !q.attached || q.key !== 'ball' || !R.flailArm) return [];
+        const out = [], arm = R.flailArm, bp = q.body.getPosition(), v = q.body.getLinearVelocity(), br = 0.11 * (R.ballK || 1);
+        detach(S, q, [0, 0]); q.gone = true; S.debris.splice(S.debris.indexOf(q), 1); S.world.destroyBody(q.body); // the ball's shell is gone; its core unspools
+        if (floor) for (const sg of [-1, 1]) { const vs = []; for (let k = 0; k <= 6; k++) { const a = sg * (k / 6) * Math.PI; vs.push([Math.cos(a) * br, Math.sin(a) * br]); }
+          const lp = R.body.getLocalPoint(bp), pc = spawnLoose(S, R, 'Spiked half shell', sg < 0 ? vs.reverse() : vs, [lp.x, lp.y + sg * 0.03], 1.6, [v.x * 0.3 + sg * 1.5, v.y * 0.3 + sg * 1.5]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'halfshell'; pc.body.setLinearDamping(3); pc.body.setAngularDamping(3); pc.cd = {}; out.push(pc); } }
+        const tip = arm.getWorldPoint(V(0.4, 0)), d = arm.getWorldVector(V(1, 0)), L = this.whipL, cp = V(tip.x + d.x * L, tip.y + d.y * L);
+        const cb = S.world.createBody({ type: 'dynamic', position: cp, bullet: true, linearDamping: 0.3, angularDamping: 0.3 });
+        cb.setLinearVelocity(arm.getLinearVelocityFromWorldPoint(cp));
+        const tv = [[-0.05, -0.025], [0.04, -0.03], [0.07, 0], [0.04, 0.03], [-0.05, 0.025]];
+        const wt = foPart(S, R, 'whip', 'Whip tip', 'weapon', tv, { mass: 2, hp: 120, sharp: 1.5, tough: 0.3, rest: 0.2, body: cb, z: 2 });
+        wt.sep = true; wt.home = tv.map(p => [p[0] + R.hl + 0.5, p[1]]);
+        R.rope = S.world.createJoint(pl.DistanceJoint({ frequencyHz: 0, dampingRatio: 0 }, arm, cb, tip, cp)); wt.joint = R.rope; wt.jname = 'rope';
+        R.ball = wt; R.foWhip = true; R.foShellCrack = 0; R.foCrackT = 0;
+        return out;
+      },
+      touch(S, R, pc, q) { // a spiked half shell punctures the tyre or track that rolls onto it
+        if (pc.foShape !== 'halfshell' || q.kind !== 'wheel') return; const Q = q.robot; if (!Q.alive || S.t < (pc.cd[Q.id] || 0)) return;
+        pc.cd[Q.id] = S.t + this.prickCd; const wp = pc.body.getPosition(), lp = q.body.getLocalPoint(wp);
+        hit(S, q, this.prick, { src: Q === R ? null : R, cause: 'caltrop', lp: [lp.x, lp.y], blp: q.body === Q.body ? [lp.x, lp.y] : null, x: wp.x, y: wp.y, ignoreThr: true, pen: 0.5 });
+        S.fx.push({ type: 'spark', x: wp.x, y: wp.y, power: 8 }); callout(S, 'PUNCTURE!', wp.x, wp.y, false); foEv(R, 'prick'); foEv(R, Q === R ? 'prickOwn' : 'prickOther');
+      },
+      tick(S, R) { // the whip tip cracks: a fast tip that touches a robot stings it (a fixed small hit), at most every 0.3 s
+        if (!R.foWhip || !R.alive) return; const wt = R.ball; if (!wt || !wt.attached || S.t < R.foCrackT || !weaponOk(R)) return;
+        const v = wt.body.getLinearVelocity(), sp = Math.hypot(v.x, v.y); if (sp < this.crackV) return;
+        for (let ce = wt.body.getContactList(); ce; ce = ce.next) { const c = ce.contact; if (!c.isTouching()) continue;
+          const fo = c.getFixtureA().getBody() === wt.body ? c.getFixtureB() : c.getFixtureA(), u = fo.getUserData() || {}; if (!u.part || !u.part.attached || u.part.robot === R || !u.part.robot.alive) continue;
+          const wm = c.getWorldManifold(null); if (!wm || !wm.points.length) continue; const cp = wm.points[0], T = u.part.robot, lp = u.part.body.getLocalPoint(cp);
+          hit(S, u.part, this.crack * Math.min(1.3, sp / 10), { src: R, cause: 'whip', lp: [lp.x, lp.y], blp: u.part.body === T.body ? [lp.x, lp.y] : null, x: cp.x, y: cp.y, pen: 1.1 });
+          R.foCrackT = S.t + this.crackCd; S.fx.push({ type: 'spark', x: cp.x, y: cp.y, power: 14 }); if (S.rng() < 0.3) callout(S, 'CRACK!', cp.x, cp.y, false); foEv(R, 'crack'); return; }
+      } },
+    // THWACKER: its whole tail drops off at the root, like a lizard's, and thrashes on the floor for a few seconds (it knocks into whatever
+    // is near). Under the tail root was a short stiff stinger. Thwacker stops spinning: it turns its back and reverses into robots, stabbing
+    // them with the stinger.
+    Thwacker: { weapon: 'tail', label: 'Tail', pool: 35, warn: 0.6, thrashT: 5, wrig: 0.9,
+      feed: (R, q, h) => h.inner ? 0 : R.tails && R.tails.includes(q) && q.key === 'tail' && !R.foSting ? (q.label === 'Tail root' ? 1.3 : 1) : q.kind === 'chassis' && h.blp && h.blp[0] < -0.5 * R.hl ? 0.5 : 0,
+      dealt: (R, d, cause) => cause === 'tail' ? 0.1 : 0, // every thwack wrenches the root
+      watch: R => R.tails && !R.foSting ? R.tails[0] : null,
+      bend(S, R) { R.foRoot = 1; const p = R.body.getWorldPoint(V(-R.hl, 0)); callout(S, 'TAIL CRACKS!', p.x, p.y, false); say(S, `${R.name}: its tail is cracking at the root`, R.id); },
+      pop(S, R, h, floor) {
+        const segs = (R.tails || []).filter(q => q.attached); const out = [], hl = R.hl;
+        if (segs.length && segs[0].joint) { S.world.destroyJoint(segs[0].joint); segs[0].joint = null; }
+        for (const q of segs) { q.attached = false;
+          if (!floor) { q.gone = true; S.world.destroyBody(q.body); continue; }
+          for (let f = q.body.getFixtureList(); f; f = f.getNext()) f.setFilterData({ groupIndex: 0, categoryBits: 1, maskBits: 0xffff });
+          q.body.setLinearDamping(1.2); q.body.setAngularDamping(1.0); q.noHit = R; q.noHitT = S.t + 0.8; q.foShape = 'tailseg'; S.debris.push(q); out.push(q); }
+        const sv = [[-hl + 0.01, -0.06], [-hl - 0.2, -0.022], [-hl - 0.27, 0], [-hl - 0.2, 0.022], [-hl + 0.01, 0.06]];
+        const sg = foPart(S, R, 'tail', 'Stinger', 'weapon', sv, { mass: 2, hp: 110, sharp: 0.45, tough: 0.3, rest: 0.2, friction: 0.3, body: R.body, z: 2 });
+        sg.stinger = true; R.tails = [sg]; R.foSting = true; R.foRoot = 0; R.foThrash = floor ? S.t + this.thrashT : 0;
+        if (floor) { const p = R.body.getWorldPoint(V(-hl - 0.3, 0)); callout(S, 'TAIL DROPPED!', p.x, p.y, true); }
+        return out;
+      },
+      tick(S, R) { // the dropped tail thrashes for a few seconds
+        if (!R.foThrash || S.t > R.foThrash) return;
+        const k0 = (R.foThrash - S.t) / this.thrashT; let n = 0;
+        for (const q of R.fo.pieces) if (q.foShape === 'tailseg' && !q.gone) { q.body.applyAngularImpulse(Math.sin(S.t * 13 + n * 2.1) * this.wrig * k0 * q.body.getMass() * 0.05, true); n++; }
+        foEv(R, 'thrashS', DT);
+      } },
+    // VERTIGO: one of the two forks that hold its disc's axle snaps off. The disc tips over on its axle: from above you now see its face.
+    // The tilted disc throws robots sideways, spinning them (and Vertigo the other way), instead of high into the air.
+    Vertigo: { weapon: 'vdisc', label: 'Disc fork', pool: 170, warn: 0.6, side: 1.0, fwd: 0.35, spin: 55,
+      feed: (R, q, h) => h.inner ? (q === R.wmotor ? 0.6 : 0) : q === R.tool ? 1 : q.kind === 'chassis' && h.blp && h.blp[0] > 0.5 * R.hl ? 0.5 : h.top ? 0.4 : 0,
+      dealt: (R, d, cause) => cause === 'vdisc' ? 0.12 : 0, // every big kick wrenches the axle in its forks
+      bend(S, R) { R.foCrack = 1; const p = R.body.getWorldPoint(V(R.hl + 0.05, 0)); callout(S, 'FORK BENDS!', p.x, p.y, false); say(S, `${R.name}: a fork holding its disc is bending`, R.id); },
+      pop(S, R, h, floor) {
+        const sd = h.blp && Math.abs(h.blp[1]) > 0.01 ? Math.sign(h.blp[1]) : S.rng() < 0.5 ? -1 : 1; let pc = null;
+        if (floor) { const o = R.body.getWorldVector(V(0.6, sd)); pc = spawnLoose(S, R, 'Disc fork', [[-0.09, -0.025], [0.07, -0.025], [0.1, 0], [0.07, 0.03], [-0.09, 0.03]], [R.hl + 0.04, sd * 0.07], 1.2, [o.x * 3, o.y * 3]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.5; pc.foShape = 'fork'; } }
+        const q = R.tool; if (q && q.attached) { const hl = R.hl, vs = []; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; vs.push([hl + 0.16 + Math.cos(a) * 0.17, Math.sin(a) * 0.095]); }
+          q.vBase = null; q.kinks = []; q.kinkSum = 0; q.bends = null; wRefit(R, q, vs); q.dents = []; q.cracks = []; q.grooves = []; wRebuild(q); q.home = vs.map(v => v.slice()); q.label = 'Tilted disc'; }
+        R.foThrow = -sd; R.foCrack = 2; // it tips away from the broken fork, and throws robots that way
+        return pc ? [pc] : [];
+      } },
+    // ANGLER: the spool of its fishing reel (on its back, next to the hook arm) flies off and rolls away. Left: the bare reel, its gears and
+    // a broken ratchet pawl. It still gaffs, but it can't reel in: it turns and drives off, trawling the hooked robot behind it along the
+    // floor (scraping it) until the hook tears out.
+    Angler: { weapon: 'angler', label: 'Reel spool', pool: 55, warn: 0.6, scrape: 5, holdT: 2.6,
+      feed: (R, q, h) => h.inner ? (q === R.winch ? 1 : 0) : h.top ? 0.8 : q.kind === 'chassis' ? (h.blp && h.blp[0] < 0 && h.blp[1] < 0 ? 0.8 : 0.25) : (R.arms && R.arms.includes(q)) ? 0.4 : 0,
+      dealt: (R, d, cause) => cause === 'angler' ? 0.2 : 0, // reeling a robot in strains the reel
+      bend(S, R) { R.foCrack = 1; const p = R.body.getWorldPoint(V(-0.3 * R.hl, -0.35 * R.hw)); callout(S, 'REEL SLIPS!', p.x, p.y, false); say(S, `${R.name}: its reel is slipping`, R.id); },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { const vs = []; for (let k = 0; k < 10; k++) vs.push([Math.cos(k / 10 * TAU) * 0.12, Math.sin(k / 10 * TAU) * 0.12]); const o = R.body.getWorldVector(V(-0.6, -1));
+          pc = spawnLoose(S, R, 'Reel spool', vs, [-0.3 * R.hl, -0.35 * R.hw], 2.2, [o.x * 3.5, o.y * 3.5]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'spool'; pc.body.setLinearDamping(0.6); pc.body.setAngularDamping(0.4); pc.body.setAngularVelocity(18); } }
+        R.foTrawl = true; R.foCrack = 2;
+        return pc ? [pc] : [];
+      } },
+    // PINCHER: the two timing gears on its nose make both arms close together; one shatters. The arms are out of step: they can't squeeze
+    // a robot together any more, so they slap one after the other (left, right, left: SLAP!), batting it between them, instead of clamping
+    // and dragging it. Half of the broken gear lies on the floor.
+    Pincher: { weapon: 'clapper', label: 'Timing gear', pool: 150, warn: 0.6, slap: 4, slapT: 0.22, slapCd: 0.45, bat: 55,
+      feed: (R, q, h) => h.inner ? (q === R.wmotor ? 0.8 : 0) : R.claps && R.claps.includes(q) ? 0.6 : q.kind === 'chassis' ? (h.blp && h.blp[0] > 0.4 * R.hl ? 0.8 : h.top ? 0.6 : 0.1) : 0,
+      dealt: (R, d, cause) => cause === 'clapper' ? 0.25 : 0, // squeezing strains the gears
+      bend(S, R) { R.foCrack = 1; const p = R.body.getWorldPoint(V(R.hl - 0.1, 0)); callout(S, 'GEARS GRIND!', p.x, p.y, false); say(S, `${R.name}: the timing gears on its nose are slipping`, R.id); },
+      pop(S, R, h, floor) {
+        let pc = null; const sd = S.rng() < 0.5 ? -1 : 1;
+        if (floor) { const vs = []; for (let k = 0; k <= 6; k++) { const a = -Math.PI / 2 + k / 6 * Math.PI; vs.push([Math.cos(a) * 0.1, Math.sin(a) * 0.1]); } const o = R.body.getWorldVector(V(1, sd * 0.6));
+          pc = spawnLoose(S, R, 'Half gear', vs, [R.hl - 0.1, sd * 0.09], 1.4, [o.x * 3, o.y * 3]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.5; pc.foShape = 'gear'; } }
+        R.clampT = 0; R.clapCd = 0.4; R.foSlap = { side: -1, t: 0, cd: 0.4, hit: false }; R.foGearSide = sd; R.foCrack = 2;
+        return pc ? [pc] : [];
+      } },
+    // ---- batch C of all robots (T71c, 28 Nov): Yoyo, Gaucho, Slingshot, Orbiter, Rotisserie, Trebuchet: the last six. Each its own kind of
+    // piece, lost its own way, a new inside, and a different way to fight without it. Hooks: R.foFree, R.foFlick, R.foZip, R.foSpin, R.foTrail,
+    // R.foBarrow; never set with the switch off.
+    // YOYO: the round cover on top of its winch pops off, and with it the brake that held the cable on the drum. The bare drum is left, the
+    // cable hanging off it in slack loops: it can't reel the saw back in. So Yoyo lets go: it spins the saw up on its nose and throws it free
+    // (LET FLY!), a flying saw that bites what it hits, then drives over to pick it up and spin it up again.
+    Yoyo: { weapon: 'yoyo', label: 'Winch cover', pool: 70, warn: 0.6, damp: 3, throwK: 1.15, grab: 0.6,
+      feed: (R, q, h) => h.inner ? (q === R.spool ? 1 : 0) : h.top ? 1.3 : q.kind === 'chassis' ? (h.blp && h.blp[0] > -0.3 * R.hl && h.blp[0] < 0.5 * R.hl ? 0.5 : 0.2) : 0,
+      dealt: (R, d, cause) => cause === 'yoyo' ? 0.1 : 0, // every bite jerks the cable on the drum
+      bend(S, R) { R.foCrack = 1; const p = R.body.getWorldPoint(V(R.spool.lp[0], R.spool.lp[1])); callout(S, 'COVER RATTLES!', p.x, p.y, false); say(S, `${R.name}: the cover on its winch is coming loose`, R.id); },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { const vs = []; for (let k = 0; k < 10; k++) vs.push([Math.cos(k / 10 * TAU) * 0.15, Math.sin(k / 10 * TAU) * 0.15]); const a = S.rng() * TAU;
+          pc = spawnLoose(S, R, 'Winch cover', vs, [R.spool.lp[0], R.spool.lp[1]], 1.8, [Math.cos(a) * 3.5, Math.sin(a) * 3.5]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'lid'; pc.body.setLinearDamping(2); pc.body.setAngularDamping(1); pc.body.setAngularVelocity(12); } }
+        const st = R.l4, q = R.yo; R.foFree = true; R.foCrack = 2;
+        if (st.rope) { S.world.destroyJoint(st.rope); st.rope = null; } // the cable runs off the drum: a disc out on it is loose now
+        if ((st.mode === 'out' || st.mode === 'reel') && q && !q.gone) { st.mode = 'loose'; q.attached = false; q.body.setLinearDamping(this.damp); if (!S.debris.includes(q)) S.debris.push(q); }
+        return pc ? [pc] : [];
+      } },
+    // GAUCHO: the bola launcher turret on its back is knocked off its ring (the loaded bola still in it). Under it: the turret ring, the open
+    // magazine of spare bolas and the torn feed. Without the turret it can't aim or throw far: it flicks bolas from the open magazine straight
+    // off its nose, slower and only at short range, so it has to face the robot from close in (no more circling at range and leading its
+    // throws). The nose saw still goes in once a robot is tied up. The turret lies on the floor.
+    Gaucho: { weapon: 'bola', label: 'Launcher turret', pool: 55, warn: 0.6, reach: 3.2, vK: 0.75,
+      feed: (R, q, h) => h.inner ? (q === R.launcher ? 1 : 0) : h.top ? 1.3 : q.kind === 'chassis' ? (h.blp && Math.abs(h.blp[0] + 0.1 * R.hl) < 0.35 * R.hl ? 0.6 : 0.2) : 0,
+      bend(S, R) { R.foTilt = 1; const p = R.body.getWorldPoint(V(R.launcher.lp[0], R.launcher.lp[1])); callout(S, 'TURRET JAMS!', p.x, p.y, false); say(S, `${R.name}: its bola turret is knocked off true`, R.id); },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { const a = S.rng() * TAU; pc = spawnLoose(S, R, 'Launcher turret', [[-0.12, -0.09], [0.02, -0.12], [0.3, -0.06], [0.3, 0.06], [0.02, 0.12], [-0.12, 0.09]], [R.launcher.lp[0], R.launcher.lp[1]], 3, [Math.cos(a) * 3, Math.sin(a) * 3]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'turret'; pc.body.setLinearDamping(2.5); pc.body.setAngularDamping(2.5); pc.body.setTransform(pc.body.getPosition(), R.bolaA || R.body.getAngle()); } }
+        R.foFlick = true; R.foTilt = 0;
+        return pc ? [pc] : [];
+      } },
+    // SLINGSHOT: the heavy red bungee snaps off its drum. The steel cable and the winch are still there, but nothing stores the energy any more.
+    // So it doesn't spike itself down and wait: as soon as the grapnel bites into the wall it winches itself straight down the cable (ZIP!),
+    // spiked prow first, and keeps winching once it hits, pinning the robot on its spikes against the wall for a moment. More often, softer.
+    // The snapped bungee lies on the floor.
+    Slingshot: { weapon: 'anchor', label: 'Bungee', pool: 60, warn: 0.6, pull: 300, zipT: 2.0, pin: 0, pinT: 0.6, cool: 3.5,
+      feed: (R, q, h) => h.inner ? (q === R.winch ? 1 : 0) : h.top ? 1.2 : q.kind === 'chassis' ? (h.blp && h.blp[0] < 0 ? 0.6 : 0.25) : 0,
+      dealt: (R, d, cause) => cause === 'prow' ? 0.15 : 0, // every fling yanks the bungee
+      bend(S, R) { R.foFray = 1; const p = R.body.getWorldPoint(V(R.winch.lp[0], 0)); callout(S, 'BUNGEE FRAYS!', p.x, p.y, false); say(S, `${R.name}: its bungee is fraying`, R.id); },
+      pop(S, R, h, floor) {
+        if (R.l4.mode !== 'free') L4W.anchor.cut(S, R, '', false);
+        let pc = null;
+        if (floor) { const vs = [[-0.42, -0.03], [0.42, -0.03], [0.44, 0], [0.42, 0.03], [-0.42, 0.03], [-0.44, 0]], a = S.rng() * TAU;
+          pc = spawnLoose(S, R, 'Bungee', vs, [R.winch.lp[0], 0], 1.4, [Math.cos(a) * 4, Math.sin(a) * 4]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.8; pc.foShape = 'bungee'; pc.fx && pc.fx.setRestitution(0.8); pc.body.setLinearDamping(2.5); pc.body.setAngularDamping(3); pc.body.setAngularVelocity(9); } }
+        R.foZip = true; R.foFray = 0;
+        return pc ? [pc] : [];
+      } },
+    // ORBITER: the lock pin in the middle of its rotor (the cap with the hazard stripe) shears off. Without it the rotor can't lock any more:
+    // the blades never dock in its flanks again (no side armour, no tucking in when a big spinner comes), and the booms jam half way out.
+    // Orbiter becomes a full-time top: always spinning, a little slower, on short tethers. The cap lies on the floor; the bare hub shows the
+    // broken lock teeth and a sparking slip ring.
+    Orbiter: { weapon: 'orbiter', label: 'Rotor lock', pool: 60, warn: 0.6, ext: 0.3, spinK: 0.45, torqueK: 0.6,
+      feed: (R, q, h) => h.inner ? (q === R.wmotor ? 0.8 : 0) : h.top ? 1.3 : R.discs && R.discs.includes(q) ? 0.35 : q.kind === 'chassis' ? 0.25 : 0,
+      dealt: (R, d, cause) => cause === 'orbdisc' ? 0.08 : 0, // every bite jars the rotor on its lock
+      bend(S, R) { R.foCrack = 1; const p = R.body.getPosition(); callout(S, 'LOCK SLIPS!', p.x, p.y, false); say(S, `${R.name}: the lock pin in its rotor is slipping`, R.id); },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { const vs = []; for (let k = 0; k < 10; k++) vs.push([Math.cos(k / 10 * TAU) * 0.1, Math.sin(k / 10 * TAU) * 0.1]); const a = S.rng() * TAU;
+          pc = spawnLoose(S, R, 'Rotor lock', vs, [0, 0], 1.2, [Math.cos(a) * 4.5, Math.sin(a) * 4.5]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'hubcap'; pc.body.setLinearDamping(1.5); pc.body.setAngularDamping(0.8); pc.body.setAngularVelocity(20); } }
+        R.foSpin = true; R.foCrack = 2;
+        return pc ? [pc] : [];
+      } },
+    // ROTISSERIE: the twin fuel tanks on its back tear out of their cradle. No fuel reaches the nozzle: no more flames at the nose. But the torn
+    // fuel line at its tail keeps dribbling burning fuel: Rotisserie leaves a trail of small fires behind it (they burn out after a few
+    // seconds; they burn whoever drives through; Rotisserie itself is built for fire). It still grabs robots, and now it backs up, dragging them through its own fire.
+    // The tanks lie on the floor.
+    Rotisserie: { weapon: 'roaster', label: 'Fuel tanks', pool: 90, warn: 0.6, every: 0.3, r: 0.3, life: 6, burn: 18, heat: 10, back: 0.85, max: 20,
+      feed: (R, q, h) => h.inner ? (q === R.nozzle ? 0.4 : 0) : h.top ? 1.2 : q.kind === 'chassis' ? (h.blp && h.blp[0] < -0.25 * R.hl ? 1 : 0.25) : q.kind === 'armour' && /^Rear/.test(q.label) ? 0.8 : 0,
+      bend(S, R) { R.foTilt = 1; const p = R.body.getWorldPoint(V(-0.55 * R.hl, 0)); callout(S, 'TANK STRAP SNAPS!', p.x, p.y, false); say(S, `${R.name}: a strap on its fuel tanks snaps`, R.id); },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { const a = S.rng() * TAU, o = R.body.getWorldVector(V(-1, 0));
+          pc = spawnLoose(S, R, 'Fuel tanks', [[-0.14, -0.19], [0.14, -0.19], [0.14, 0.19], [-0.14, 0.19]], [-0.55 * R.hl, 0], 4, [o.x * 2.5 + Math.cos(a), o.y * 2.5 + Math.sin(a)]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'tanks'; pc.body.setLinearDamping(2.5); pc.body.setAngularDamping(2.5); } }
+        R.foTrail = true; R.foFires = []; R.foDropT = S.t; R.foTilt = 0; R.flameOn = 0;
+        return pc ? [pc] : [];
+      },
+      tick(S, R) { // the torn fuel line: a trail of small fires behind it
+        if (!R.foTrail) return;
+        const v = R.body.getLinearVelocity();
+        if (R.alive && S.t >= R.foDropT && Math.hypot(v.x, v.y) > 0.35) { /* (it dribbles out at its tail whenever it moves: backing up with a robot in its pincers, its tail goes first over the new fire, then the robot) */ const p = R.body.getWorldPoint(V(-R.hl - 0.15, 0)); R.foDropT = S.t + this.every; R.foFires.push({ x: p.x, y: p.y, r: this.r, life: this.life, t0: S.t }); if (R.foFires.length > this.max) R.foFires.shift(); foEv(R, 'fires'); }
+        for (const f of R.foFires) f.life -= DT; if (R.foFires.length && R.foFires[0].life <= 0) R.foFires = R.foFires.filter(f => f.life > 0);
+        if (!R.foFires.length) return;
+        for (const Q of S.robots) { if (!Q.alive || Q.airborne > 0) continue; const qp = Q.body.getPosition(), f = R.foFires.find(f2 => Q !== R && Math.hypot(qp.x - f2.x, qp.y - f2.y) < f2.r + 0.7 * Math.min(Q.hl, Q.hw)); // (Rotisserie itself is built for fire: its own trail doesn't hurt it)
+          if (!f) continue; const k = Math.min(1, f.life / 1.0);
+          hit(S, Q.chassis, this.burn * k * DT, { src: Q === R ? null : R, cause: 'fuelfire', ignoreThr: true, noPen: true }); Q.chassis.heat = (Q.chassis.heat || 0) + this.heat * k * DT;
+          const inn = nearestInternal(Q, [0, 0]); if (inn) inn.heat += this.heat * 0.4 * k * DT; if (Q !== R) Q.lastHeater = R;
+          foEv(R, Q === R ? 'fireOwnS' : 'fireOtherS', DT); }
+      } },
+    // TREBUCHET: its throwing arm snaps at the pivot (the outer half with the counterweight flies off). The scoops and the frame lock still
+    // work: it scoops a robot up, but instead of hurling it over its back it runs with it like a wheelbarrow, straight into the nearest wall,
+    // and dumps it there (DUMPED!). Left on its back: the jagged stump of the arm on its pivot and the gas ram that drove it.
+    Trebuchet: { weapon: 'trebuchet', label: 'Throwing arm', pool: 85, warn: 0.6, carryT: 3.0, dmg0: 8, dmgV: 5, wallK: 1.6, shove: 55, throwWear: 12,
+      feed: (R, q, h) => h.inner ? (q === R.tarm ? 1 : q === R.wmotor ? 0.5 : 0) : h.top ? 1.2 : q.kind === 'chassis' ? (h.blp && Math.abs(h.blp[0] + 0.1 * R.hl) < 0.4 * R.hl ? 0.4 : 0.15) : 0,
+      bend(S, R) { R.foCrack = 1; const p = R.body.getWorldPoint(V(-0.1 * R.hl, 0)); callout(S, 'ARM CRACKS!', p.x, p.y, false); say(S, `${R.name}: its throwing arm is cracking at the pivot`, R.id); },
+      pop(S, R, h, floor) {
+        let pc = null;
+        if (floor) { const a = S.rng() * TAU; pc = spawnLoose(S, R, 'Throwing arm', [[-0.24, -0.11], [-0.1, -0.11], [-0.1, -0.035], [0.32, -0.03], [0.34, 0], [0.32, 0.03], [-0.1, 0.035], [-0.1, 0.11], [-0.24, 0.11]], [-0.1 * R.hl, 0], 5, [Math.cos(a) * 3, Math.sin(a) * 3]);
+          if (pc) { pc.noHit = R; pc.noHitT = S.t + 0.6; pc.foShape = 'tarm'; pc.body.setLinearDamping(2.5); pc.body.setAngularDamping(2.5); pc.body.setAngularVelocity((S.rng() - 0.5) * 10); } }
+        R.foBarrow = true; R.foCrack = 2; R.armAnim = 0;
+        return pc ? [pc] : [];
+      } },
+  };
+  function foPart(S, R, key, label, kind, verts, o) { // T68: swap a new part in (its own body, on a joint the caller makes), as create() builds them
+    const fx = o.body.createFixture({ shape: pl.Polygon(verts.map(q => V(q[0], q[1]))), density: o.mass / Math.abs(area(verts)), friction: o.friction == null ? 0.45 : o.friction, restitution: o.rest == null ? 0.15 : o.rest, filterGroupIndex: R.group });
+    const hp = o.hp * (R.hpK0 || 1), part = { key, label, kind, verts, home: verts.map(q => q.slice()), outline: subdivide(verts), dents: [], scratches: [], fx, body: o.body, robot: R, attached: true, hp, maxHp: hp, heat: 0, thr: 0, sharp: o.sharp == null ? 0.35 : o.sharp, tough: o.tough || 1, mass: o.mass, state: '', jam: 0, z: o.z || 0, v0: verts, m0: o.mass };
+    fx.setUserData({ part }); R.parts.push(part); return part;
+  }
+  function foRopeCut(S, R, T) { // T68: Whaler's bare rope: a spinning weapon (or a saw edge) across the middle of it cuts it
+    const a = R.body.getPosition(), e = T.body.getWorldPoint(V(T.lp[0], T.lp[1])), dx = e.x - a.x, dy = e.y - a.y, L2 = dx * dx + dy * dy; if (L2 < 0.25) return false;
+    for (const Q of S.robots) { if (Q === R || !Q.alive) continue;
+      for (const q of Q.parts) { if (!q.attached || q.kind !== 'weapon' || !(spinningPart(q) || q.sharp >= 2)) continue;
+        const c0 = centroid(q.verts), c = q.body.getWorldPoint(V(c0[0], c0[1])), rr = Math.max(...q.verts.map(v => Math.hypot(v[0] - c0[0], v[1] - c0[1])));
+        const t = clamp(((c.x - a.x) * dx + (c.y - a.y) * dy) / L2, 0, 1); if (t < 0.12 || t > 0.88) continue;
+        if (Math.hypot(a.x + dx * t - c.x, a.y + dy * t - c.y) > rr * 0.9 + 0.02) continue;
+        S.world.destroyJoint(T.joint); R.tether = null; R.cool = 3.5; R.fo.cuts = (R.fo.cuts || 0) + 1;
+        const px = a.x + dx * t, py = a.y + dy * t; callout(S, 'ROPE CUT!', px, py, true); S.fx.push({ type: 'spark', x: px, y: py, power: 20 }); say(S, `${Q.name} cuts ${R.name}'s harpoon rope`, Q.id, true);
+        return true; } }
+    return false;
+  }
+  function foKink(R, q, th) { // bend a bar on its own body by th radians, 30% of the way out along one arm (drawing + physics shape)
+    if (!q.vBase) { q.vBase = q.verts.map(v => v.slice()); q.kAx = wAxis(q); q.kinks = []; }
+    const A = q.kAx, ax = A.ax, at = 0.3 * A.hi; q.kinks.push({ s: at, r: 0, side: 1, th, why: '' });
+    wRefit(R, q, kinkShape(q.vBase, ax, q.kinks, (A.tlo + A.thi) / 2)); wRebuild(q); q.kinkSum = q.kinks.reduce((a, k) => a + Math.abs(k.th), 0);
+  }
+  function foInit(S, R) {
+    const def = FLYOFF[R.spec.preset]; if (!def || def.weapon !== R.spec.weapon) return;
+    const pool = def.pool * (R.spec.hpK || 1);
+    R.fo = { key: R.spec.preset, label: def.label, pool, max: pool, warned: false, off: false, offT: null, pieces: [], touch: { own: 0, other: 0 }, dealt: { pre: {}, post: {} },
+      n: 0, count: def.count || 1, offs: [], done: false, ev: {} }; // T69: several pieces per robot (n lost of count; offs = when), ev = how often its touch / step effects fired
+    S.foAny = true; // T69: run the per-step hooks (foStep); never set with the switch off unless a spec asks for it
+    const wfo = R.spec.wear && R.spec.wear.fo ? Math.min(R.fo.count, R.spec.wear.fo | 0) : 0; // T73: pieces lost in earlier fights and not repaired (the game keeps them in spec.wear.fo)
+    if (R.spec.flyoffGone || wfo) { const g = !R.spec.flyoffGone ? wfo : R.spec.flyoffGone === true ? R.fo.count : Math.min(R.fo.count, +R.spec.flyoffGone || 1); R.fo.warned = true; for (let k = 0; k < g; k++) foPop(S, R, {}, false); R.fo.offT = 0; }
+    else if (R.spec.flyoffKeep) R.fo.keep = true; // T68, for measuring: the piece never comes off, but the robot's hits are counted (R.fo.dealt.pre)
+  }
+  function foDef(R) { return FLYOFF[R.fo.key]; }
+  function foFeed(S, R, part, d, h) { // after a hit on one of R's parts (applyHit)
+    const F = R.fo; if (F.done || F.keep || !R.alive) return;
+    const def = foDef(R), w = def.feed(R, part, h, d) || 0;
+    if (w > 0) { F.pool -= d * w; F.fed = (F.fed || 0) + d * w; }
+    if (!F.warned && def.warn && F.pool <= F.max * (1 - def.warn)) { F.warned = true; if (def.bend) def.bend(S, R, h); }
+    if (F.pool <= 0 || (def.watch && def.watch(R) === part && part.hp <= 0)) foPop(S, R, h, true);
+  }
+  function foPop(S, R, h, floor) { // one piece comes off (T69: the next of several, if the robot has more)
+    const F = R.fo, def = foDef(R); if (F.done) return;
+    const idx = F.n; F.n++; F.done = F.n >= F.count; F.offs.push(+S.t.toFixed(2));
+    if (!F.off) { F.off = true; F.offT = S.t; }
+    F.pool = F.done ? 0 : F.max * (def.nextK || 1); // the next piece has its own pool
+    const was = R.parts.map(q => [q, q.attached, q.verts, q.label]); // T73: what the pop changes (so wear can leave it to foInit next fight)
+    const pcs = def.pop(S, R, h || {}, floor, idx) || [];
+    for (const [q, at, vs, lb] of was) { if (at && !q.attached) q.foOff = true; else if (q.verts !== vs || q.label !== lb) q.foShaped = true; }
+    for (const q of R.parts) if (!was.some(x => x[0] === q)) q.foShaped = true; // parts the pop made (Gyro's flywheel...)
+    for (const pc of pcs) { pc.fo = F; pc.foOf = R; F.pieces.push(pc); }
+    if (!floor) return;
+    const atk = h && h.src && h.src !== R ? h.src : null, p = pcs.length ? pcs[0].body.getPosition() : R.body.getPosition();
+    const lab = def.pieceLabel ? def.pieceLabel(idx) : def.label;
+    S.fx.push({ type: 'detach', x: p.x, y: p.y }); S.fx.push({ type: 'shatter', x: p.x, y: p.y }); callout(S, lab.toUpperCase() + ' OFF!', p.x, p.y, true);
+    R.stats.lost.push({ t: S.t, label: lab, cause: (h && h.cause) || 'impact', by: atk ? atk.name : '' });
+    if (atk) atk.hype = Math.min(100, (atk.hype || 0) + 10);
+    say(S, `${R.name}: ${lab.toLowerCase()} comes off${atk ? ` (${atk.name}'s ${causeLabel(h.cause)})` : ''}`, atk ? atk.id : R.id, true);
+  }
+  function foFedBy(S, R, d, cause, part) { // T69: the piece wears from the hits the robot deals (Hornet's tip), def.dealt(R, d, cause) = share
+    const F = R.fo; if (F.done || F.keep || !R.alive) return; const def = foDef(R), w = def.dealt(R, d, cause) || 0; if (!(w > 0)) return;
+    F.pool -= d * w; F.fed = (F.fed || 0) + d * w;
+    if (!F.warned && def.warn && F.pool <= F.max * (1 - def.warn)) { F.warned = true; if (def.bend) def.bend(S, R, {}); }
+    if (F.pool <= 0) foPop(S, R, { into: part.robot, cause }, true);
+  }
+  function foWear(S, R, amt, h) { // T71c: the piece wears by a fixed amount (Trebuchet's arm, every throw)
+    const F = R.fo; if (!F || F.done || F.keep || !R.alive) return; const def = foDef(R);
+    F.pool -= amt; F.fed = (F.fed || 0) + amt;
+    if (!F.warned && def.warn && F.pool <= F.max * (1 - def.warn)) { F.warned = true; if (def.bend) def.bend(S, R, {}); }
+    if (F.pool <= 0) foPop(S, R, h || {}, true);
+  }
+  function foTally(src, d, cause) { const F = src.fo, ph = F.off ? F.dealt.post : F.dealt.pre, k = cause || 'impact', o = ph[k] || (ph[k] = { n: 0, d: 0 }); o.n++; o.d += d; }
+  function foTouch(S, u, o) { // a loose piece touched an attached robot part (begin-contact)
+    const F = u.part.fo; if (!F || u.part.attached || !o.part || !o.part.attached) return;
+    if (u.part.stuckIn) return; // T69: a piece stuck in a robot is not lying on the floor
+    if (o.part.robot === u.part.foOf) F.touch.own++; else F.touch.other++;
+    const def = FLYOFF[F.key]; if (def.touch) def.touch(S, u.part.foOf, u.part, o.part); // T69: what touching it does (spring bounces, wire tangles)
+  }
+  // T69: the per-step hooks (only fights with a breakaway robot get here: S.foAny). def.tick(S, R): after the physics step, before the
+  // hits are applied. Ticks run for every robot with an entry, alive or not (a stuck tip keeps working).
+  function foStep(S) { for (const R of S.robots) if (R.fo) { const def = foDef(R); if (def.tick) def.tick(S, R); } }
+  function foEv(R, k, n) { R.fo.ev[k] = +((R.fo.ev[k] || 0) + (n == null ? 1 : n)).toFixed(3); }
+  // T69: the other robots' parts touching R's body (its own hull and the parts fixed on it) this step: [part, world point]
+  function foContacts(S, R) {
+    const out = [], b = R.body;
+    for (let ce = b.getContactList(); ce; ce = ce.next) {
+      const cc = ce.contact; if (!cc.isTouching()) continue;
+      const mine = cc.getFixtureA().getBody() === b ? cc.getFixtureA() : cc.getFixtureB(), fo = mine === cc.getFixtureA() ? cc.getFixtureB() : cc.getFixtureA(), u = fo.getUserData() || {};
+      if (!u.part || !u.part.attached || u.part.robot === R || !u.part.robot.alive) continue;
+      const wm = cc.getWorldManifold(null); if (!wm || !wm.points.length) continue;
+      out.push([u.part, wm.points[0], (mine.getUserData() || {}).part]);
+    }
+    return out;
+  }
+  // T69: a piece that sticks in another robot: welded at the point it went in, no longer collides (it is in the hull), drawn on top
+  function foStick(S, pc, T, wp) {
+    for (let f = pc.body.getFixtureList(); f; f = f.getNext()) f.setSensor(true);
+    pc.body.setTransform(wp, pc.body.getAngle()); pc.body.setLinearVelocity(T.body.getLinearVelocityFromWorldPoint(wp)); pc.body.setAngularVelocity(T.body.getAngularVelocity());
+    pc.stickJ = S.world.createJoint(pl.WeldJoint({ frequencyHz: 0 }, T.body, pc.body, wp)); pc.stuckIn = T; pc.stuckT = S.t;
+  }
+
   function run(opts, maxT = 200) { const S = create(Object.assign({ countdown: 0 }, opts)); while (!S.over && S.t < maxT) { step(S); S.fx.length = 0; } return S; }
 
   const MARKET_TABLE = {"names":["Juggernaut","Hornet","Whirlwind","Brawler","Mauler","Sawblast","Whaler"],"wins":[[null,70,62,18,17,55,88],[30,null,40,75,53,42,62],[38,60,null,72,60,42,28],[82,25,28,null,62,52,42],[83,47,40,38,null,33,43],[45,58,58,48,67,null,37],[12,38,72,58,57,63,null]],"fights":60}; // open floor only (8 Nov: pit removed)
   // win points a helper drone adds to each market robot (robot + 1 drone vs the other market robots, 120 fights each)
   const DRONE_VALUE = {"fights":120,"drones":{"medic":{"avg":28,"per":{"Juggernaut":39,"Hornet":23,"Whirlwind":25,"Brawler":20,"Mauler":28,"Sawblast":41,"Whaler":17}},"gunner":{"avg":14,"per":{"Juggernaut":13,"Hornet":10,"Whirlwind":13,"Brawler":10,"Mauler":28,"Sawblast":18,"Whaler":7}},"laser":{"avg":15,"per":{"Juggernaut":16,"Hornet":13,"Whirlwind":9,"Brawler":17,"Mauler":22,"Sawblast":18,"Whaler":12}},"booster":{"avg":15,"per":{"Juggernaut":3,"Hornet":6,"Whirlwind":22,"Brawler":31,"Mauler":12,"Sawblast":25,"Whaler":8}},"blocker":{"avg":7,"per":{"Juggernaut":10,"Hornet":2,"Whirlwind":2,"Brawler":8,"Mauler":7,"Sawblast":16,"Whaler":7}},"bodyguard":{"avg":11,"per":{"Juggernaut":18,"Hornet":4,"Whirlwind":5,"Brawler":5,"Mauler":14,"Sawblast":25,"Whaler":4}},"waller":{"avg":18,"per":{"Juggernaut":13,"Hornet":7,"Whirlwind":22,"Brawler":13,"Mauler":28,"Sawblast":24,"Whaler":19}},"spotter":{"avg":15,"per":{"Juggernaut":10,"Hornet":15,"Whirlwind":20,"Brawler":8,"Mauler":18,"Sawblast":24,"Whaler":10}},"jammer":{"avg":16,"per":{"Juggernaut":26,"Hornet":8,"Whirlwind":14,"Brawler":17,"Mauler":17,"Sawblast":13,"Whaler":14}}}}; // open floor (8 Nov)
   const L4 = Object.keys(PRESETS).filter(k => PRESETS[k].l4);
-  const API = { exoticFloor, WEAR, KINK, KSTIFF, WRP, PIERCE, splitPoly, CXK, HOUSE, L4, readEnemy, LIVE, LIVE_K, command, wearOf, applyWear, QSHIELD, sideProfile, DESIGNS, retarget, finishTeam, SHAPES, DRONE_VALUE, HELPERS, PROCS, MODULES, MARKET_TABLE, TUNE, ARC, BUMPERS, frontTool, DT, HALF, PIT, CHASSIS, DRIVES, MOTORS, BATTERIES, WEAPONS, ARENAS, PRESETS, create, step, run, normSpec, weightOf, power, canDrive, weaponOk, centroid, causeLabel, mkRng, judge };
+  const API = { FLYOFF, NG_BODY, dmgLevels, dmgZoneOf, DMGLV, DMG_WORD, exoticFloor, WEAR, KINK, KSTIFF, WRP, PIERCE, splitPoly, CXK, HOUSE, L4, readEnemy, LIVE, LIVE_K, command, wearOf, applyWear, QSHIELD, sideProfile, DESIGNS, retarget, finishTeam, SHAPES, DRONE_VALUE, HELPERS, PROCS, MODULES, MARKET_TABLE, TUNE, ARC, BUMPERS, frontTool, DT, HALF, PIT, CHASSIS, DRIVES, MOTORS, BATTERIES, WEAPONS, ARENAS, PRESETS, create, step, run, normSpec, weightOf, power, canDrive, weaponOk, centroid, causeLabel, mkRng, judge };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.DamageLab = API;
 })(typeof window !== 'undefined' ? window : globalThis);
