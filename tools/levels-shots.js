@@ -52,22 +52,24 @@ const OUT = process.argv[2] || '/home/claude/out', MODE = process.argv[3] || 'ro
   }
   // T78a: a batch of reshaped robots, old and new portrait side by side (ARG: the robots), and every reshaped robot so far (new only)
   const B78 = 'Forklift,Mincer,Popcorn,Scythe,Wrecker,Blacksmith,Corkscrew,Mauler,Gyro,Pincher,Whaler,Yoyo,Gaucho';
+  const B78b = 'Grandmaster,Hydra,Scavenger,Slingshot,Tarantula,Jukebox,Lodestone,Orbiter,Pogo,Railgun,Rotisserie,Trebuchet';   // T78b: the last twelve (TAG=t78b: the default list)
   if (process.env.GONE) await p.evaluate(() => { window.__gone = true; });
+  await p.evaluate(t => { window.__tag = t; }, TAG);
   if (MODE === 'shapesB') await sheet(list => { const L = window.DamageLab, LU = window.Lineup, VW = window.RobocusView, names = list.split(','), sz = 220, cw = 2 * sz + 30, cols = 3;
     const c = document.createElement('canvas'); c.width = cols * cw + 10; c.height = Math.ceil(names.length / cols) * (sz + 46) + 50; c.id = 'sheet'; const x = c.getContext('2d'); x.fillStyle = '#EFE8DA'; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = '#2B2118'; x.font = '700 20px system-ui'; x.fillText('New body shapes (T78a): each robot as it was (left) and its new shape (right)', 10, 28);
+    x.fillStyle = '#2B2118'; x.font = '700 20px system-ui'; x.fillText('New body shapes (' + window.__tag + '): each robot as it was (left) and its new shape (right)' + (window.__gone ? ', without its breakaway piece' : ''), 10, 28);
     names.forEach((nm, k) => { const X = 10 + (k % cols) * cw, Y = 44 + Math.floor(k / cols) * (sz + 46);
       const bare = nm === 'Gyro' || !!window.__gone;   // its shell hides the body: shown with the shell off (GONE=1: every robot without its piece)
       [false, true].forEach((ng, j) => { const im = VW.portrait(Object.assign(LU.build(nm), bare ? { flyoffGone: true } : { flyoffKeep: true }), sz, { shapes: ng }); x.fillStyle = '#E4DCCB'; x.fillRect(X + j * (sz + 6), Y, sz, sz); x.drawImage(im, X + j * (sz + 6), Y); x.strokeStyle = '#2B2118'; x.strokeRect(X + j * (sz + 6), Y, sz, sz); });
-      x.fillStyle = '#2B2118'; x.font = '600 16px system-ui'; x.fillText(nm + ' · ' + (L.NG_BODY[nm] ? L.NG_BODY[nm].shape : '-') + (bare ? ' · shell off' : ''), X, Y + sz + 20); });
-    document.body.innerHTML = ''; document.body.appendChild(c); return names.length; }, ARG || B78, `${OUT}/${TAG}-shapes-before-after.png`);
+      x.fillStyle = '#2B2118'; x.font = '600 16px system-ui'; x.fillText(nm + ' · ' + (L.NG_BODY[nm] ? L.NG_BODY[nm].shape : '-') + (window.__gone ? ' · piece off' : bare ? ' · shell off' : ''), X, Y + sz + 20); });
+    document.body.innerHTML = ''; document.body.appendChild(c); return names.length; }, ARG || (TAG === 't78b' ? B78b : B78), `${OUT}/${TAG}-shapes-before-after.png`);
   if (MODE === 'allshapes') await sheet(() => { const L = window.DamageLab, LU = window.Lineup, VW = window.RobocusView, names = ['Thumper'].concat(Object.keys(L.NG_BODY)), sz = 180, cols = 6;
     const c = document.createElement('canvas'); c.width = cols * (sz + 12) + 10; c.height = Math.ceil(names.length / cols) * (sz + 40) + 50; c.id = 'sheet'; const x = c.getContext('2d'); x.fillStyle = '#EFE8DA'; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = '#2B2118'; x.font = '700 20px system-ui'; x.fillText('All ' + names.length + ' next-gen body shapes so far (Thumper: the square reference)', 10, 28);
+    x.fillStyle = '#2B2118'; x.font = '700 20px system-ui'; x.fillText('All ' + names.length + ' next-gen body shapes' + (names.length < 33 ? ' so far' : '') + ' (Thumper: the square reference)' + (window.__gone ? ': each WITHOUT its breakaway piece' : ''), 10, 28);
     names.forEach((nm, k) => { const X = 10 + (k % cols) * (sz + 12), Y = 44 + Math.floor(k / cols) * (sz + 40);
-      const im = VW.portrait(Object.assign(LU.build(nm), { flyoffKeep: true }), sz, { shapes: true }); x.fillStyle = '#E4DCCB'; x.fillRect(X, Y, sz, sz); x.drawImage(im, X, Y); x.strokeStyle = '#2B2118'; x.strokeRect(X, Y, sz, sz);
+      const im = VW.portrait(Object.assign(LU.build(nm), window.__gone ? { flyoffGone: true } : { flyoffKeep: true }), sz, { shapes: true }); x.fillStyle = '#E4DCCB'; x.fillRect(X, Y, sz, sz); x.drawImage(im, X, Y); x.strokeStyle = '#2B2118'; x.strokeRect(X, Y, sz, sz);
       x.fillStyle = '#2B2118'; x.font = '600 14px system-ui'; x.fillText(nm + ' · ' + (L.NG_BODY[nm] ? L.NG_BODY[nm].shape.replace(/ \(.*\)/, '') : 'square'), X, Y + sz + 18); });
-    document.body.innerHTML = ''; document.body.appendChild(c); return names.length; }, null, `${OUT}/${TAG}-all-shapes.png`);
+    document.body.innerHTML = ''; document.body.appendChild(c); return names.length; }, null, `${OUT}/${TAG}-all-${process.env.GONE ? 'gone' : 'shapes'}.png`);
   if (MODE === 'fightsB') for (const [who, opp, at] of (ARG ? ARG.split(',').map(s => s.split(':')).map(([a, b, t]) => [a, b, +t || 14]) : [['Forklift', 'Thumper', 14], ['Mincer', 'Hornet', 12], ['Popcorn', 'Vertigo', 12], ['Scythe', 'Bricklayer', 14], ['Wrecker', 'Snapjaw', 12], ['Blacksmith', 'Buzzkill', 14], ['Corkscrew', 'Angler', 14], ['Mauler', 'Thwacker', 12], ['Gyro', 'Pincher', 12], ['Pincher', 'Whaler', 12], ['Whaler', 'Gaucho', 14], ['Yoyo', 'Corkscrew', 14], ['Gaucho', 'Mincer', 12]])) {
     const box = await p.evaluate(([who, opp, at]) => { const L = window.DamageLab, LU = window.Lineup, VW = window.RobocusView;
       let S, seed = 1; for (; seed < 30; seed++) { S = L.create({ a: LU.build(who), b: LU.build(opp), seed, arena: 'open', flyoff: true, countdown: 0 }); while (S.t < at && !S.over) { L.step(S); S.fx.length = 0; }
