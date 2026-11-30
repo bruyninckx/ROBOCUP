@@ -83,3 +83,25 @@ it could be 2-4 hours. The program prints its estimate at the start and, after a
 
 First look at the slice (32 fights a pair, so rough): Pogo fell most against these five (65% → 45% vs the field), Thwacker rose
 (46% → 56%), Thwacker vs Pogo flipped (35% → 75%). Read it as "what to watch for in the real run", not as results.
+
+## Tune after the first run (T81, 30 Nov 2026)
+
+Kev: "1 and 2 yes" to (1) bring the five level 4 robots that dropped back up, (2) Grandmaster and Pincher down a bit, Gyro up
+against its own level. Next gen is on in the game, so the tuning is for fights with parts that fly off (shapes follow, wear on).
+Only next-gen levers: with the switch off every fight is as before (fingerprint 470f6923, sync 89a95280).
+
+Tool: `node tools/damage-lab/tune-ng.js field <robots> [--set=...] [--opt=keep|noshapes|noown|ngoff]` (each robot against the 32
+others, 8 fights each, sides swapped: 256 fights a robot; `--set` changes a FLYOFF / NG_BODY number for the run only).
+
+### Why they moved (build box, 256 fights a robot per line, ± about 6 points; paired changes ± 3-7)
+
+| robot | as in the game | piece never comes off | its own old shape | next gen off | what it says |
+|---|---|---|---|---|---|
+| Pogo (L4) | 66.0 | 76.2 (+10.2 ± 4.3) | 70.3 (+4.3) | 75.8 | the casing comes off in 56% of fights and takes its only weapon; the cross shape's feet (18% HP) cost a few points |
+| Bricklayer (L4) | 60.2 | 73.4 (+13.3 ± 4.4) | 64.5 (+4.3) | 73.8 | the brick stack (its weapon) topples in 37%; the wide shape costs a few points |
+| Trebuchet (L4) | 68.0 | 71.9 (+3.9 ± 3.4) | 75.4 (+7.4 ± 6.4) | 76.2 | mostly its long wedge shape, a little the arm |
+| Railgun (L4) | 69.1 | 69.1 (+0.0) | 80.9 (+11.7 ± 6.2) | 75.4 | its long narrow carriage (1.2 x 0.78): flanked by Scythe, Gaucho, Wrecker, Mauler |
+| Orbiter (L4) | 73.0 | 77.3 (+4.3 ± 4.0) | 72.7 (-0.4) | 80.1 | the rotor lock (off in 57%) |
+| Grandmaster (L3) | 77.7 | 77.7 (+0.0) | 76.2 (-1.6) | 63.0 | neither its hat nor its oval: the field around it got weaker (it tears pieces off others and beats the level 4 robots that drop theirs) |
+| Pincher (L2) | 55.9 | 56.6 (+0.8) | 53.1 (-2.7) | 44.1 | the same: its own piece and H shape add little; the field got weaker against it |
+| Gyro (L2) | 52.0, own level 19 | 60.5, own level 31 | 53.1, own level 9 | 60.5, own level 28 | the shell comes off too early against its own level: Yoyo 98% of fights (wins 29%, 75% with the shell kept), Pincher 100% (4% / 21%), Angler 90% (10% / 23%); Whaler beats it either way (6%) |

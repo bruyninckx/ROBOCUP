@@ -549,6 +549,7 @@
   function makeRobot(S, spec, id, x, y, ang) {
     const NB = S.ng && NG_BODY[spec.preset] ? NG_BODY[spec.preset] : null;   // T75 (next gen): its body shape
     if (NB && NB.hullShape) spec.shape = NB.hullShape;
+    if (NB && NB.ngK) { spec.hpK = (spec.hpK || 1) * NB.ngK; spec.dmgK = (spec.dmgK || 1) * NB.ngK; }   // T81: a next-gen-only power dial (HP and damage x ngK, only with the switch on)
     const C = CHASSIS[spec.chassis], hl = C.hl * (NB && NB.kl || 1), hw = C.hw * (NB && NB.kw || 1), W = WEAPONS[spec.weapon], a = spec.armour;
     const HB = NB && NB.hull ? NB.hull(hl, hw) : null, HP = HB ? [HB.main].concat(HB.ext.map(e => e.v)) : null;
     const EX = !!(NB && NB.exact && HP), xsAll = HP ? HP.flatMap(P => P.map(q => q[0])) : [], hxMin = HP ? Math.min(...xsAll) : -hl, hxMax = HP ? Math.max(...xsAll) : hl;   // T78a: exact outlines
