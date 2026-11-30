@@ -121,7 +121,7 @@ H=f'''<!DOCTYPE html>
 <body>
 <main>
 <header class="top">
-<div class="kick">ROBOCUS 2.0 · playtest notes · updated 23 Nov 2026</div>
+<div class="kick">ROBOCUS 2.0 · playtest notes · updated 30 Nov 2026</div>
 <h1>Since <em>Friday the 13th</em></h1>
 <p class="lede">You played the first version on Friday 13 November and told Kev what annoyed you. This is what happened to the game in the ten days after, what broke on the way, and what you will find when we play again.</p>
 <div class="play"><a class="btn" href="https://bruyninckx.github.io/ROBOCUP/prototypes/tabletop-2.html"><svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M1 1l16 9-16 9z" fill="#fff"/></svg>PLAY ROBOCUS</a><small>Opens the game. Needs a laptop or desktop with Chrome or Edge; it does not fit a phone.</small></div>
@@ -146,6 +146,17 @@ H=f'''<!DOCTYPE html>
 </ul>
 <p class="cap">Not tried yet between two PCs: the host reloading mid-game, a player dropping out and coming back, and a 2v2 round.</p>
 </div>
+
+<h2>New since you last looked</h2>
+<p class="sub">Added on 30 November. Kev saw it and said: "looks very good, put it in".</p>
+<ul>
+<li><b>Parts fly off.</b> Every robot can lose its own piece in a fight: Gyro its shell, Buzzkill one arm of its bar, Scavenger its hopper, Tarantula up to three legs. The piece lies on the floor, and the robot fights on differently without it.</li>
+<li><b>It stays lost.</b> After the fight the robot's card shows it without the piece, with a red tag that names it, until you repair that zone in Upkeep. That costs the same as any broken zone.</li>
+<li><b>You can see the damage.</b> Each part of a robot (drive, weapon, body) is drawn new, scuffed, dented or torn open, in the fight and on its card. A robot that is counted out is a smoking wreck.</li>
+<li><b>Eight robots have a new body.</b> Bricklayer is wide, Hornet narrow, Vertigo a wedge, Thwacker round, Snapjaw an L, Buzzkill a T, Angler a fork open at the back. Thumper stays square. The shape counts in the fight, and the arm, tail or prongs can be torn off. The other 25 keep their old body for now.</li>
+</ul>
+{fig('flyoff','A fight seen from above: Gyro has lost its grey spinning shell, which lies on the arena floor; Mauler is close by','Gyro (yellow, top left) has just lost its grey shell, which lies in the middle of the floor for the rest of the fight. Without it Gyro spins its bare flywheel. Mauler is the orange one.')}
+{fig('shapes','Eight robots from above in their new body shapes, each drawn at a different damage level','The eight new body shapes, each drawn at a damage level: new, scuffed, dented or torn open.')}
 
 <h2>What you said, what changed</h2>
 <p class="sub">Your remarks from the first night and the online game after it, as Kev passed them on.</p>
@@ -295,7 +306,7 @@ H=f'''<!DOCTYPE html>
 <ol class="steps">
 <li><b>Use a laptop or desktop</b> with Chrome or Edge. The game needs a screen at least 1280 wide; it does not work on a phone. This page does.</li>
 <li><b>Open the link Kev sends</b>, type a name, click Join, then "I'm ready".</li>
-<li><b>Check the stamp</b> bottom left matches Kev's. Today it reads <span class="mono">files 41c0103e</span>. A red bar at the top means old files: press Ctrl+F5.</li>
+<li><b>Check the stamp</b> bottom left matches Kev's. Today it reads <span class="mono">files 783275c5</span>. A red bar at the top means old files: press Ctrl+F5.</li>
 <li><b>If you drop out</b>, open the link again with the same name. You get your seat back.</li>
 <li><b>If something looks wrong</b>, click the report button in the log and type one line. It marks the moment for Kev.</li>
 </ol>
@@ -308,7 +319,7 @@ H=f'''<!DOCTYPE html>
 <li>If you join before Kev has opened the room, the message you get is misleading. Wait a few seconds and try again.</li>
 </ul>
 
-<footer>Game build 2026-11-22l · files 41c0103e · numbers from the project's own test runs and Kev's playtest logs of 21 and 22 Nov.</footer>
+<footer>Game build tabletop 2.1 2026-11-30c · files 783275c5 · numbers from the project's own test runs and Kev's playtest logs of 21 and 22 Nov.</footer>
 </main>
 </body>
 </html>
