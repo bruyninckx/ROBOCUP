@@ -1,0 +1,39 @@
+:root{--paper:#F3EEE2;--card:#FBF8F1;--ink:#2B2118;--mute:#5E5446;--rule:#CFC4AE;--steel:#2F6DA8;--rust:#C4521E;--gold:#E3C13F;--disp:"Big Shoulders Display",Impact,sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--paper)}
+body{margin:0;color:var(--ink);font:16px/1.5 var(--body)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px 56px}
+header{padding:28px 0 4px}
+.eyebrow{font:600 12px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--rust)}
+h1{font:800 clamp(38px,7vw,60px)/.95 var(--disp);text-transform:uppercase;margin:10px 0 12px}
+.lede{max-width:64ch;margin:0 0 6px;color:var(--mute)}.lede b{color:var(--ink)}
+#load.err{color:var(--rust);font-weight:600}
+h2{font:800 28px/1 var(--disp);text-transform:uppercase;margin:34px 0 6px}
+.sub{margin:0 0 16px;color:var(--mute);max-width:64ch}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:4px 4px 0 var(--rule)}
+.vs{display:flex;align-items:center;gap:10px}
+.vs canvas{width:84px;height:84px;border:2px solid var(--ink);border-radius:6px;background:#E4DCCB;flex:none}
+.vs .mid{flex:1;min-width:0}
+.names{font:800 24px/1.05 var(--disp);text-transform:uppercase}
+.names span{color:var(--mute);font-size:16px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{font:600 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;border:1.5px solid var(--ink);border-radius:99px;padding:4px 8px;background:var(--gold)}
+.tag.len{background:transparent}
+.card h3{font:600 16px/1.3 var(--body);margin:0}
+.card p{margin:0;font-size:14.5px;line-height:1.45;color:var(--mute)}
+.moments{display:flex;flex-direction:column;gap:6px;margin-top:auto}
+button{font:600 14.5px/1.2 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:10px 12px;cursor:pointer;min-height:44px;text-align:left}
+button:hover{background:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
+button.go{background:var(--gold);font:800 19px/1 var(--disp);text-transform:uppercase;letter-spacing:.03em;text-align:center}
+button.go:hover{background:#EFD26A}
+button[disabled]{opacity:.5;cursor:default}
+button .t{font:600 12.5px/1 var(--mono);color:var(--rust);margin-right:8px}
+.own{background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:14px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end;box-shadow:4px 4px 0 var(--rule)}
+.own label{display:flex;flex-direction:column;gap:4px;font:600 12px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.own select,.own input[type=number]{font:16px/1.2 var(--body);color:var(--ink);padding:10px;border:2px solid var(--ink);border-radius:8px;background:#fff;min-height:44px;width:100%}
+.own .chk{flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font:500 15px/1.3 var(--body);color:var(--ink);min-height:44px}
+.own .chk input{width:22px;height:22px}
+.btns{display:flex;gap:8px}.btns button{flex:1;text-align:center}
+.note{font-size:13.5px;color:var(--mute);margin:14px 0 0;max-width:70ch}

@@ -5,6 +5,13 @@ each list. A task is done when it is on `main` (commit and files stamp in the Do
 
 ## Waiting for Kev
 
+- **Next-gen arena for Kev (30 Nov).** His words: "give me an arena with latest changes for me to easily check and
+  highlight some fights to watch". One page that runs real next-gen fights in the browser (nextgen `612be8a`, files
+  9c7c8261): ten picked fights with jump-to-the-moment buttons, and "pick your own":
+  https://claude.ai/artifact/1JjogHgCdPinJUjFwyQSn4 (source `tools/nextgen-arena/`: `find.js` picks the fights,
+  `build.py` builds the page; republish with the new `src2` files after each nextgen change). Open: Kev asked how
+  the levels and the breakaway pieces line up; choice put to him: leave two counters, or the piece comes off when
+  its zone reaches a fixed level (dented or torn open), which needs a re-measure.
 - **K72. Damage levels and body shapes (next gen, 30 Nov):** (a) go on with shapes for the other 25 robots (proposal
   in `docs/robocus-body-shapes.md`), or change any of the eight first? (b) "torn open" shows in about 6 fights of 10:
   more often? (c) a robot's scratches are in the same places every fight: keep, or different every fight? (d) the

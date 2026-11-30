@@ -1,0 +1,410 @@
+[
+ {
+  "A": "Snapjaw",
+  "B": "Mauler",
+  "seed": 7,
+  "sc": 18,
+  "t": 74,
+  "res": "Mauler wins by KO: Snapjaw immobilised (no working wheels), counted out",
+  "ev": [
+   {
+    "t": 14.7,
+    "txt": "Snapjaw is dented"
+   },
+   {
+    "t": 59.5,
+    "txt": "Mauler loses its piece"
+   },
+   {
+    "t": 59.9,
+    "txt": "Snapjaw is torn open"
+   },
+   {
+    "t": 59.9,
+    "txt": "Mauler is dented"
+   },
+   {
+    "t": 66.1,
+    "txt": "Snapjaw loses its piece"
+   }
+  ]
+ },
+ {
+  "A": "Buzzkill",
+  "B": "Tarantula",
+  "seed": 2,
+  "sc": 14,
+  "t": 71,
+  "res": "Tarantula wins by KO: Buzzkill immobilised (no working wheels), counted out",
+  "ev": [
+   {
+    "t": 9,
+    "txt": "Tarantula loses its piece"
+   },
+   {
+    "t": 9.1,
+    "txt": "Tarantula is dented"
+   },
+   {
+    "t": 33,
+    "txt": "Buzzkill is dented"
+   },
+   {
+    "t": 54.8,
+    "txt": "Buzzkill is torn open"
+   }
+  ]
+ },
+ {
+  "A": "Angler",
+  "B": "Scythe",
+  "seed": 9,
+  "sc": 18,
+  "t": 39,
+  "res": "Angler wins by KO: Scythe battery destroyed (fire)",
+  "ev": [
+   {
+    "t": 12.1,
+    "txt": "Scythe is dented"
+   },
+   {
+    "t": 13.4,
+    "txt": "Scythe loses its piece"
+   },
+   {
+    "t": 22.9,
+    "txt": "Angler loses its piece"
+   },
+   {
+    "t": 23.3,
+    "txt": "Angler is dented"
+   },
+   {
+    "t": 31.9,
+    "txt": "Scythe is torn open"
+   }
+  ]
+ },
+ {
+  "A": "Thwacker",
+  "B": "Bricklayer",
+  "seed": 4,
+  "sc": 14,
+  "t": 100,
+  "res": "Bricklayer wins by KO: Thwacker crippled, no controlled movement for 12 s, counted out",
+  "ev": [
+   {
+    "t": 9.6,
+    "txt": "Bricklayer is dented"
+   },
+   {
+    "t": 55.3,
+    "txt": "Thwacker is dented"
+   },
+   {
+    "t": 76.5,
+    "txt": "Thwacker is torn open"
+   },
+   {
+    "t": 84,
+    "txt": "Thwacker loses its piece"
+   }
+  ]
+ },
+ {
+  "A": "Hornet",
+  "B": "Vertigo",
+  "seed": 4,
+  "sc": 14,
+  "t": 61,
+  "res": "Vertigo wins by KO: Hornet immobilised (no working wheels), counted out",
+  "ev": [
+   {
+    "t": 8.6,
+    "txt": "Hornet is dented"
+   },
+   {
+    "t": 22.3,
+    "txt": "Hornet is torn open"
+   },
+   {
+    "t": 22.3,
+    "txt": "Vertigo is dented"
+   },
+   {
+    "t": 22.8,
+    "txt": "Hornet loses its piece"
+   }
+  ]
+ },
+ {
+  "A": "Gyro",
+  "B": "Scavenger",
+  "seed": 3,
+  "sc": 18,
+  "t": 94,
+  "res": "Scavenger wins by KO: Gyro chassis torn apart (Scavenger's fired junk)",
+  "ev": [
+   {
+    "t": 1.5,
+    "txt": "Gyro is dented"
+   },
+   {
+    "t": 15.4,
+    "txt": "Scavenger loses its piece"
+   },
+   {
+    "t": 15.7,
+    "txt": "Scavenger is dented"
+   },
+   {
+    "t": 44.2,
+    "txt": "Gyro loses its piece"
+   },
+   {
+    "t": 72,
+    "txt": "Gyro is torn open"
+   }
+  ]
+ },
+ {
+  "A": "Rotisserie",
+  "B": "Hydra",
+  "seed": 10,
+  "sc": 14,
+  "t": 82,
+  "res": "Hydra wins by KO: Rotisserie crippled, no controlled movement for 12 s, counted out",
+  "ev": [
+   {
+    "t": 11.6,
+    "txt": "Rotisserie is dented"
+   },
+   {
+    "t": 11.6,
+    "txt": "Rotisserie loses its piece"
+   },
+   {
+    "t": 57.4,
+    "txt": "Rotisserie is torn open"
+   },
+   {
+    "t": 80.5,
+    "txt": "Hydra is dented"
+   }
+  ]
+ },
+ {
+  "A": "Mauler",
+  "B": "Pogo",
+  "seed": 2,
+  "sc": 16,
+  "t": 51,
+  "res": "Pogo wins by KO: Mauler chassis torn apart (Pogo's ceiling hammer)",
+  "ev": [
+   {
+    "t": 7.6,
+    "txt": "Mauler is dented"
+   },
+   {
+    "t": 10.1,
+    "txt": "Pogo is dented"
+   },
+   {
+    "t": 18.6,
+    "txt": "Pogo loses its piece"
+   },
+   {
+    "t": 21.8,
+    "txt": "Mauler is torn open"
+   },
+   {
+    "t": 27.4,
+    "txt": "Pogo is torn open"
+   }
+  ]
+ },
+ {
+  "A": "Whaler",
+  "B": "Buzzkill",
+  "seed": 7,
+  "sc": 14,
+  "t": 76,
+  "res": "Buzzkill wins by KO: Whaler crippled, no controlled movement for 12 s, counted out",
+  "ev": [
+   {
+    "t": 31.9,
+    "txt": "Whaler is dented"
+   },
+   {
+    "t": 31.9,
+    "txt": "Whaler loses its piece"
+   },
+   {
+    "t": 60.9,
+    "txt": "Buzzkill is dented"
+   },
+   {
+    "t": 63.5,
+    "txt": "Whaler is torn open"
+   }
+  ]
+ },
+ {
+  "A": "Trebuchet",
+  "B": "Snapjaw",
+  "seed": 2,
+  "sc": 18,
+  "t": 54,
+  "res": "Trebuchet wins by KO: Snapjaw stuck upside down, counted out",
+  "ev": [
+   {
+    "t": 5.6,
+    "txt": "Snapjaw is dented"
+   },
+   {
+    "t": 15.9,
+    "txt": "Trebuchet loses its piece"
+   },
+   {
+    "t": 16.2,
+    "txt": "Trebuchet is dented"
+   },
+   {
+    "t": 36.5,
+    "txt": "Snapjaw is torn open"
+   },
+   {
+    "t": 41.9,
+    "txt": "Snapjaw loses its piece"
+   }
+  ]
+ },
+ {
+  "A": "Tarantula",
+  "B": "Wrecker",
+  "seed": 7,
+  "sc": 20,
+  "t": 82,
+  "res": "Wrecker wins by KO: Tarantula chassis torn apart (debris)",
+  "ev": [
+   {
+    "t": 22.3,
+    "txt": "Wrecker is dented"
+   },
+   {
+    "t": 26.2,
+    "txt": "Tarantula loses its piece"
+   },
+   {
+    "t": 26.4,
+    "txt": "Tarantula is dented"
+   },
+   {
+    "t": 38.6,
+    "txt": "Wrecker is torn open"
+   },
+   {
+    "t": 38.9,
+    "txt": "Wrecker loses its piece"
+   },
+   {
+    "t": 81,
+    "txt": "Tarantula is torn open"
+   }
+  ]
+ },
+ {
+  "A": "Bricklayer",
+  "B": "Hornet",
+  "seed": 6,
+  "sc": 18,
+  "t": 104,
+  "res": "Bricklayer wins by KO: Hornet radio receiver destroyed, no control (Bricklayer's thrown into the wall)",
+  "ev": [
+   {
+    "t": 11.1,
+    "txt": "Hornet is dented"
+   },
+   {
+    "t": 22.3,
+    "txt": "Bricklayer is dented"
+   },
+   {
+    "t": 24.2,
+    "txt": "Bricklayer loses its piece"
+   },
+   {
+    "t": 28.4,
+    "txt": "Hornet is torn open"
+   },
+   {
+    "t": 39.7,
+    "txt": "Hornet loses its piece"
+   }
+  ]
+ },
+ {
+  "A": "Yoyo",
+  "B": "Angler",
+  "seed": 3,
+  "sc": 20,
+  "t": 41,
+  "res": "Angler wins by KO: Yoyo stuck upside down, counted out",
+  "ev": [
+   {
+    "t": 16.7,
+    "txt": "Yoyo is dented"
+   },
+   {
+    "t": 19.7,
+    "txt": "Angler is dented"
+   },
+   {
+    "t": 19.7,
+    "txt": "Angler loses its piece"
+   },
+   {
+    "t": 31.4,
+    "txt": "Angler is torn open"
+   },
+   {
+    "t": 32.5,
+    "txt": "Yoyo is torn open"
+   },
+   {
+    "t": 35.2,
+    "txt": "Yoyo loses its piece"
+   }
+  ]
+ },
+ {
+  "A": "Popcorn",
+  "B": "Thumper",
+  "seed": 4,
+  "sc": 18,
+  "t": 85,
+  "res": "Thumper wins by KO: Popcorn chassis torn apart (Thumper's broken axe handle)",
+  "ev": [
+   {
+    "t": 6.1,
+    "txt": "Popcorn is dented"
+   },
+   {
+    "t": 7,
+    "txt": "Popcorn loses its piece"
+   },
+   {
+    "t": 45.2,
+    "txt": "Thumper is dented"
+   },
+   {
+    "t": 69.6,
+    "txt": "Thumper loses its piece"
+   },
+   {
+    "t": 78.5,
+    "txt": "Popcorn is torn open"
+   }
+  ]
+ }
+]
