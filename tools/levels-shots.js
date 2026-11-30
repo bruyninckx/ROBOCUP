@@ -2,6 +2,7 @@
 //   node tools/levels-shots.js [outDir=/home/claude/out] robots Gyro,Hydra,...   -> t74-levels-<robot>.png (new, scuffed, dented, torn open, wreck; large)
 //   node tools/levels-shots.js [outDir] all                                       -> t74-levels-all.png (all 33 robots x levels 0-3)
 //   node tools/levels-shots.js [outDir] fights                                    -> t74-fight-<n>.png (fight moments, both robots at different levels)
+//   node tools/levels-shots.js [outDir] mates                                     -> t77-mates-shapes.png (the eight next-gen shapes, each at a damage level)
 //   node tools/levels-shots.js [outDir] perf                                      -> ms per frame drawing a fight with two torn-open robots and floor pieces
 const { chromium } = require('playwright'), path = require('path');
 const PLK = require('./planck-local.js'), PL = PLK.find('');
@@ -27,6 +28,15 @@ const OUT = process.argv[2] || '/home/claude/out', MODE = process.argv[3] || 'ro
       [false, true].forEach((ng, j) => { const im = VW.portrait(Object.assign(LU.build(nm), { flyoffKeep: true }), sz, { shapes: ng }); x.fillStyle = '#E4DCCB'; x.fillRect(X + j * (sz + 6), Y, sz, sz); x.drawImage(im, X + j * (sz + 6), Y); x.strokeStyle = '#2B2118'; x.strokeRect(X + j * (sz + 6), Y, sz, sz); });
       x.fillStyle = '#2B2118'; x.font = '600 16px system-ui'; x.fillText(nm + ' · ' + (L.NG_BODY[nm] ? L.NG_BODY[nm].shape : 'square (reference, unchanged)'), X, Y + sz + 20); });
     document.body.innerHTML = ''; document.body.appendChild(c); return names.length; }, null, `${OUT}/t75-shapes-before-after.png`);
+
+  // T77, the mates page: the eight robots in their next-gen shapes, each at a damage level (new, scuffed, dented, torn open in turn)
+  if (MODE === 'mates') await sheet(() => { const L = window.DamageLab, LU = window.Lineup, VW = window.RobocusView, names = ['Thumper'].concat(Object.keys(L.NG_BODY)), sz = 210, W = ['new', 'scuffed', 'dented', 'torn open'];
+    const c = document.createElement('canvas'); c.width = 4 * (sz + 10) + 10; c.height = 2 * (sz + 34) + 10; c.id = 'sheet'; const x = c.getContext('2d'); x.fillStyle = '#EFE8DA'; x.fillRect(0, 0, c.width, c.height);
+    names.forEach((nm, k) => { const X = 10 + (k % 4) * (sz + 10), Y = 10 + Math.floor(k / 4) * (sz + 34), lv = [0, 1, 2, 3, 3, 2, 1, 0][k];
+      const im = VW.portrait(Object.assign(LU.build(nm), { flyoffKeep: true }), sz, { shapes: true, lv: { drive: lv, weapon: lv, body: lv } });
+      x.fillStyle = '#E4DCCB'; x.fillRect(X, Y, sz, sz); x.drawImage(im, X, Y); x.strokeStyle = '#2B2118'; x.lineWidth = 1.5; x.strokeRect(X, Y, sz, sz);
+      x.fillStyle = '#2B2118'; x.font = '600 15px system-ui'; x.fillText(nm + ' · ' + (L.NG_BODY[nm] ? L.NG_BODY[nm].shape.split(/[ (]/)[0] : 'square') + ' · ' + W[lv], X + 2, Y + sz + 20); });
+    document.body.innerHTML = ''; document.body.appendChild(c); return names.length; }, null, `${OUT}/t77-mates-shapes.png`);
 
   if (MODE === 'shapefights') for (const [who, opp, at] of [['Thumper', 'Mauler', 14], ['Bricklayer', 'Scythe', 14], ['Hornet', 'Pincher', 10], ['Vertigo', 'Wrecker', 12], ['Thwacker', 'Mincer', 16], ['Snapjaw', 'Gaucho', 14], ['Buzzkill', 'Forklift', 18], ['Angler', 'Yoyo', 16]]) {
     const box = await p.evaluate(([who, opp, at]) => { const L = window.DamageLab, LU = window.Lineup, VW = window.RobocusView;
