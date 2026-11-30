@@ -454,7 +454,7 @@
   }
   // dented and torn open: the outline itself crumples at one corner (two when torn open), pushed in towards the middle with a ragged edge
   function dmgOl(part, R, lv) {
-    const G = dgeo(part, R), cs = lv >= 3 ? G.cor : G.cor.slice(0, 1), rc = G.rc * (lv >= 3 ? 1.7 : 1.45);
+    const G = dgeo(part, R), cs = lv >= 3 ? G.cor : G.cor.slice(0, 1), rc = Math.min(0.12, G.rc * (lv >= 3 ? 1.7 : 1.45));
     return part.outline.map((p, i) => { let x = p[0], y = p[1];
       for (const q of cs) { const d = Math.hypot(x - q[0], y - q[1]); if (d < rc) { const k = (rc - d) / rc, j = 0.7 + 0.6 * ((i * 7919) % 13) / 13, dx = G.cx - x, dy = G.cy - y, n = Math.hypot(dx, dy) || 1; x += dx / n * rc * 0.8 * k * j; y += dy / n * rc * 0.8 * k * j; } }
       return [x, y]; });
@@ -473,7 +473,7 @@
     for (let k = 0; k < nk; k++) { const [a, b, c, d] = G.scr[k]; if (wheel) { line2([[a, b], [c, d]], PX * 2, 'rgba(150,145,135,0.7)'); continue; }
       line2([[a, b], [c, d]], PX * 2.6, 'rgba(22,15,9,0.7)'); line2([[a + PX, b + PX], [c + PX, d + PX]], PX * 1.4, 'rgba(236,234,226,0.8)'); }
     if (lv < 2) return;
-    const cs = lv >= 3 ? G.cor : G.cor.slice(0, 1), rc = G.rc * (lv >= 3 ? 1.7 : 1.45);
+    const cs = lv >= 3 ? G.cor : G.cor.slice(0, 1), rc = Math.min(0.12, G.rc * (lv >= 3 ? 1.7 : 1.45));
     for (const q of cs) { const near = []; ol.forEach(p => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) < rc * 1.2) near.push(p); }); if (near.length < 2) continue;   // the fold along the crumpled corner
       const sh = (p, o) => { const dx = G.cx - p[0], dy = G.cy - p[1], n = Math.hypot(dx, dy) || 1; return [p[0] + dx / n * o, p[1] + dy / n * o]; };
       line2(near.map(p => sh(p, Math.max(0.014, PX * 3))), Math.max(PX * 3, 0.012), 'rgba(14,9,5,0.8)'); line2(near.map(p => sh(p, Math.max(0.028, PX * 6))), Math.max(PX * 2, 0.008), 'rgba(250,246,236,0.7)'); }

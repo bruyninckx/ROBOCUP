@@ -46,12 +46,13 @@ const OUT = process.argv[2] || '/home/claude/out', MODE = process.argv[3] || 'ro
       if (!f) { console.log('no fight moment for ' + w); continue; }
       const box = await p.evaluate(f => { const L = window.DamageLab, LU = window.Lineup, VW = window.RobocusView;
         const S = L.create({ a: LU.build(f.a), b: LU.build(f.b), seed: f.seed, arena: 'open', flyoff: true, countdown: 0 }); while (S.t < f.t - 1e-9 && !S.over) { L.step(S); S.fx.length = 0; }
-        VW.play(S, { title: f.a + ' vs ' + f.b + ' · seed ' + f.seed + ' · t ' + S.t.toFixed(1) + ' s' }); document.querySelector('.fv-pause').click();
+        VW.play(S, { title: f.a + ' vs ' + f.b + ' · seed ' + f.seed + ' · t ' + S.t.toFixed(1) + ' s' }); if (f.pause !== false) document.querySelector('.fv-pause').click();
         const lv = S.robots.map(R => { const v = L.dmgLevels(R); return R.name + ': ' + (v.wreck ? 'wreck' : 'drive ' + v.drive + ', weapon ' + v.weapon + ', body ' + v.body); });
         const ps = S.robots.map(R => R.body.getPosition()), cx = (ps[0].x + ps[1].x) / 2, cy = (ps[0].y + ps[1].y) / 2, span = Math.max(2.2, Math.abs(ps[0].x - ps[1].x) + 1.5, Math.abs(ps[0].y - ps[1].y) + 1.5);
         const a = VW.clientOf(cx - span / 2, cy - span / 2), c = VW.clientOf(cx + span / 2, cy + span / 2), cvr = document.querySelector('.fv-arena canvas').getBoundingClientRect();
         return { x: Math.min(a[0], c[0]), y: Math.min(a[1], c[1]), w: Math.abs(c[0] - a[0]), h: Math.abs(c[1] - a[1]), cv: { x: cvr.left, y: cvr.top, w: cvr.width, h: cvr.height }, lv, t: S.t };
       }, f);
+      if (MODE !== 'perf') { await p.evaluate(() => { const V = window.RobocusView.V; V.speed = 0.25; document.querySelector('.fv-pause').click(); }); await p.waitForTimeout(700); await p.evaluate(() => { document.querySelector('.fv-pause').click(); window.RobocusView.V.speed = 2; }); }
       await p.waitForTimeout(400);
       if (MODE === 'perf') {
         const ms = await p.evaluate(() => { const VW = window.RobocusView, V = VW.V, out = {};   // draw() timed directly: 300 frames each way, three rounds
