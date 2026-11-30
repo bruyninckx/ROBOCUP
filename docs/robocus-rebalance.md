@@ -83,3 +83,53 @@ it could be 2-4 hours. The program prints its estimate at the start and, after a
 
 First look at the slice (32 fights a pair, so rough): Pogo fell most against these five (65% → 45% vs the field), Thwacker rose
 (46% → 56%), Thwacker vs Pogo flipped (35% → 75%). Read it as "what to watch for in the real run", not as results.
+
+## Tune after the first run (T81, 30 Nov 2026)
+
+Kev: "1 and 2 yes" to (1) bring the five level 4 robots that dropped back up, (2) Grandmaster and Pincher down a bit, Gyro up
+against its own level. Next gen is on in the game, so the tuning is for fights with parts that fly off (shapes follow, wear on).
+Only next-gen levers: with the switch off every fight is as before (fingerprint 470f6923, sync 89a95280).
+
+Tool: `node tools/damage-lab/tune-ng.js field <robots> [--set=...] [--opt=keep|noshapes|noown|ngoff]` (each robot against the 32
+others, 8 fights each, sides swapped: 256 fights a robot; `--set` changes a FLYOFF / NG_BODY number for the run only).
+
+### Why they moved (build box, 256 fights a robot per line, ± about 6 points; paired changes ± 3-7)
+
+| robot | as in the game | piece never comes off | its own old shape | next gen off | what it says |
+|---|---|---|---|---|---|
+| Pogo (L4) | 66.0 | 76.2 (+10.2 ± 4.3) | 70.3 (+4.3) | 75.8 | the casing comes off in 56% of fights and takes its only weapon; the cross shape's feet (18% HP) cost a few points |
+| Bricklayer (L4) | 60.2 | 73.4 (+13.3 ± 4.4) | 64.5 (+4.3) | 73.8 | the brick stack (its weapon) topples in 37%; the wide shape costs a few points |
+| Trebuchet (L4) | 68.0 | 71.9 (+3.9 ± 3.4) | 75.4 (+7.4 ± 6.4) | 76.2 | mostly its long wedge shape, a little the arm |
+| Railgun (L4) | 69.1 | 69.1 (+0.0) | 80.9 (+11.7 ± 6.2) | 75.4 | its long narrow carriage (1.2 x 0.78): flanked by Scythe, Gaucho, Wrecker, Mauler |
+| Orbiter (L4) | 73.0 | 77.3 (+4.3 ± 4.0) | 72.7 (-0.4) | 80.1 | the rotor lock (off in 57%) |
+| Grandmaster (L3) | 77.7 | 77.7 (+0.0) | 76.2 (-1.6) | 63.0 | neither its hat nor its oval: the field around it got weaker (it tears pieces off others and beats the level 4 robots that drop theirs) |
+| Pincher (L2) | 55.9 | 56.6 (+0.8) | 53.1 (-2.7) | 44.1 | the same: its own piece and H shape add little; the field got weaker against it |
+| Gyro (L2) | 52.0, own level 19 | 60.5, own level 31 | 53.1, own level 9 | 60.5, own level 28 | the shell comes off too early against its own level: Yoyo 98% of fights (wins 29%, 75% with the shell kept), Pincher 100% (4% / 21%), Angler 90% (10% / 23%); Whaler beats it either way (6%) |
+
+### What changed, and the numbers (build box; "before" = main at d703926, "after" = this branch, the same 256 fights a robot: each against the 32 others, 8 fights each, sides swapped; ± = 95%)
+
+| robot | what changed (next gen only) | why | vs the field before → after | piece off before → after |
+|---|---|---|---|---|
+| Pogo (L4) | casing pool 70 → 170; feet 18% → 35% of the chassis's HP | the casing is its only weapon; the soft feet were torn off in 44% of fights | 66.0 → **75.4 ± 5.3** (paired +9.4 ± 5.1) | 56% → 25% |
+| Bricklayer (L4) | brick stack pool 75 → 115; shape 0.8 x 1.25 → 0.88 x 1.14 | the stack is its only weapon | 60.2 → **73.8 ± 5.4** (+13.7 ± 6.7) | 37% → 22% |
+| Trebuchet (L4) | arm pool 85 → 110; shape 1.06 x 0.95 → 1 x 1 (the wedge outline stays) | mostly its stretched shape | 68.0 → **75.8 ± 5.2** (+7.8 ± 6.2) | 50% → 34% |
+| Railgun (L4) | shape 1.2 x 0.78 → 1.0 x 0.96 (still the long straight outline with the back corners cut) | its long narrow carriage got flanked (Scythe, Gaucho, Wrecker, Mauler) | 69.1 → **72.3 ± 5.5** (+3.1 ± 6.9) | 32% → 33% |
+| Orbiter (L4) | rotor lock pool 60 → 140 | the lock (off in 57%) cost it 4 points | 73.0 → **76.2 ± 5.2** (+3.1 ± 4.5) | 57% → 16% |
+| Grandmaster (L3) | next-gen power dial ngK 0.88 (HP and damage x 0.88, only with next gen on) | neither its hat nor its oval made it strong (piece kept: +0.0; old shape: -1.6); the field got weaker around it, so the only fair lever is its power, and only with next gen on | 77.7 → **65.6 ± 5.8** (-12.1 ± 6.3); a level up 50 → 31% (64 fights) | 33% → 47% |
+| Pincher (L2) | next-gen power dial ngK 0.93 | the same story (piece kept: +0.8; old shape: -2.7) | 55.9 → **51.2 ± 6.1** (-4.7 ± 5.6); a level up 60 → 52% (48 fights, ± 14) | 59% → 66% |
+| Gyro (L2) | the shell's pool counts a saw bite (Yoyo) or a squeeze (Pincher) at 0.35 of a blow (grindK) | the shell came off in 98-100% of fights against Yoyo and Pincher, about 26-37 s in; with it kept Gyro won 75% / 21% there instead of 29% / 4% | 52.0 → **55.1 ± 6.1**; own level (4 pairs x 96) **27.3 ± 4.5** (was 18.8 on 32; Yoyo 29 → 66, Pincher 4 → 34, Angler 10 → 6, Whaler 6 → 3) | 61% → 59% (Yoyo 98 → 57%) |
+
+Tried and dropped for Gyro: a bigger shell pool (200: own level 22%, field 61; 220 with ngK 0.95: 19% / 54; 260 with 0.92: 17% / 56):
+it made Gyro stronger against everyone, not against its own level. Angler and Whaler beat Gyro whether its shell is on or not
+(Angler 23-25%, Whaler 3-6% with next gen off too): that is the hook and the harpoon against a shell spinner, not next gen.
+
+**Level 3 → 4** (every level 3 robot against every level 4 robot, 42 fights a pair, sides swapped: 2,016 fights): level 4 wins
+**64.6% ± 2.1** (Kev's run: 56% ± 1, before next gen 63% ± 3). Each level 4 robot against level 3: Orbiter 80, Jukebox 71, Pogo 71,
+Trebuchet 65, Rotisserie 62, Lodestone 57, Bricklayer 55, Railgun 55. Level 3 against level 4: Hydra 50, Slingshot 42, Tarantula 36,
+Scavenger 35, Grandmaster 26, Gaucho 24.
+
+**Honest limits.** 256 fights a robot is good to about ± 6 points; Kev's full re-run of `tools\rebalance.cmd` (about 2.5 h on his
+PC) is the final word and should follow this merge. Until then the bookie's matchup table (`matrix-data.json` / `src2/matrix.js`,
+not touched by hand) is a little stale for these eight robots. With next gen off nothing changed: fingerprint 470f6923, sync
+89a95280. Railgun is at the low end (72.3; its fully old shape measured 80.9 ± 4.8, so the next step, if Kev's run shows it low,
+is its last bit of stretch).

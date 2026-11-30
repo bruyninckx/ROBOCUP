@@ -26,14 +26,14 @@ Every robot of the tuned lineup now has its own breakaway piece (switch on only;
 |---|---|---|---|
 | Buzzkill | one arm of its spinning bar snaps off near the hub (T72) | one long arm and a short ragged stub: lopsided | shakes and drifts while it spins; only the long end hits: full reach, fewer hits, each still a proper one |
 | Popcorn | the yellow teeth plate | a thin bare steel flipper | weaker flips, and the flipper bends a bit more with every flip |
-| Bricklayer | the brick stack topples | an empty crane | nothing to drop; small bricks lie around; it shoves with its dozer blade |
-| Gyro | the grey shell | a bare gold flywheel | lighter and faster but out of true: soft hits |
+| Bricklayer | the brick stack topples (T81: holds 115, was 75) | an empty crane | nothing to drop; small bricks lie around; it shoves with its dozer blade |
+| Gyro | the grey shell (T81: a saw bite or a squeeze loosens it 0.35 as much as a blow) | a bare gold flywheel | lighter and faster but out of true: soft hits |
 | Railgun | the rail clamp | two rails peeled apart | still fires, but wide (up to 17°) |
 | Scavenger | the hopper cracks open, its junk pours out | a cracked, empty hopper | starts collecting from zero; can't eat its own spilled junk |
 | Grandmaster | the yellow hat | its brain: a wheel of six tools | picks a tool at random instead of choosing |
 | Whaler | a strip of hull: the hull splits | the winch drum and rope in the gap | reels in at half speed; spinners and saws can cut the rope |
 | Jukebox | the record crate tips over | no crate, a bent loader arm | must drive right up to a record before it can throw again |
-| Pogo | the spring casing bursts; the spring uncoils on the floor | an empty socket, a stub of spring | only short weak hops from close in; the spring bounces whoever drives into it |
+| Pogo | the spring casing bursts; the spring uncoils on the floor (T81: holds 170, was 70) | an empty socket, a stub of spring | only short weak hops from close in; the spring bounces whoever drives into it |
 | Blacksmith | the dark hood | a glowing open forge | burns whoever touches it, but overheats and pauses hammering |
 | Lodestone | the copper coil unwinds | an empty coil bay, a thin bare core | pulls half as hard; the loose wire tangles wheels |
 | Hornet | the spear tip breaks off (it can stay stuck in the other robot) | a jagged broken shaft | pierces a little; a lunge that lands bashes; a stuck tip stings |
@@ -54,9 +54,9 @@ Every robot of the tuned lineup now has its own breakaway piece (switch on only;
 | Yoyo | the winch cover pops off | the bare drum, the cable in slack loops, a snapped brake band | can't reel in: throws the saw free and drives over to pick it up |
 | Gaucho | the bola launcher turret | the turret ring gear and a magazine of spare bolas | stops and turns its nose on the robot to flick bolas, short and slow |
 | Slingshot | the red bungee snaps | a bare drum of steel cable, torn rubber ends | no wind-up: winches itself straight down the cable into the robot |
-| Orbiter | the rotor lock cap shears off | a bare hub: broken lock teeth, a sparking slip ring | can't dock its blades: always spinning, slower, on short tethers |
+| Orbiter | the rotor lock cap shears off (T81: holds 140, was 60) | a bare hub: broken lock teeth, a sparking slip ring | can't dock its blades: always spinning, slower, on short tethers |
 | Rotisserie | the twin fuel tanks tear out | an empty cradle, a fuel pump, a burning fuel line | no flame at the nose; leaves a burning trail and drags robots through it |
-| Trebuchet | the throwing arm snaps at the pivot | the jagged arm stump and the gas ram | runs scooped robots into the nearest wall like a wheelbarrow and dumps them |
+| Trebuchet | the throwing arm snaps at the pivot (T81: holds 110, was 85) | the jagged arm stump and the gas ram | runs scooped robots into the nearest wall like a wheelbarrow and dumps them |
 
 ## Try it
 

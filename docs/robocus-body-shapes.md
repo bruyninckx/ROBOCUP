@@ -15,7 +15,7 @@ sits, where the wheels and armour plates are.
 | Robot | Shape | Why this robot | Its soft spot |
 |---|---|---|---|
 | Thumper | square | the reference: unchanged | - |
-| Bricklayer | wide (0.8 x as long, 1.25 x as wide) | a dozer: a broad blade and a broad base under the crane | its long flanks (where its damage shows first) |
+| Bricklayer | wide (0.88 x as long, 1.14 x as wide; T81, was 0.8 x 1.25) | a dozer: a broad blade and a broad base under the crane | its long flanks (where its damage shows first) |
 | Hornet | narrow / long (1.22 x as long, 0.8 x as wide), its wedge nose kept | a dart behind the spear | the long tail end |
 | Vertigo | wedge | a wedge nose round the vertical disc | the thin nose |
 | Thwacker | round | it spins its tail: a round shell has nothing to catch | the back, by the tail root |
@@ -191,18 +191,18 @@ lobes), Tarantula's hexagon has a narrow back so it differs from Popcorn's.
 
 | Robot | Shape | Why this robot | Its soft spot |
 |---|---|---|---|
-| Grandmaster | oval (round, smooth; tuned from a disc) | its carousel of tools runs round the rim | the back, by the carousel drive |
+| Grandmaster | oval (round, smooth; tuned from a disc; T81: next-gen power dial ngK 0.88) | its carousel of tools runs round the rim | the back, by the carousel drive |
 | Orbiter | coin with a notch in each flank | a top; its two blades dock in the notches | the four **Rim lobes** (12% of the chassis's hit points each, can be torn off) |
 | Hydra | wide and low (0.88 x as long, 1.14 x as wide), big chamfers | a broad turret base on its tracks; the arm and the side heads swing over it | the back chamfer |
 | Lodestone | horseshoe: round at the back, two poles at the front either side of the drum | a horseshoe magnet | the two **Poles** (35%, can be torn off) |
 | Scavenger | L: the long arm down its right side (Snapjaw's is on the left), the hopper on the arm | the intake needs the full-width front; the hopper rides on the arm | the **Hopper arm** (40%, can be torn off) |
 | Slingshot | narrow coffin (1.08 x as long, 0.92 x as wide), tapered at both ends | it flings itself prow first like a dart | the tapered tail |
-| Railgun | narrow, long and straight (1.2 x as long, 0.78 x as wide), square nose, back corners cut | a long carriage for the rails | the cut back corner |
+| Railgun | narrow, long and straight (T81: 1.0 x as long, 0.96 x as wide, was 1.2 x 0.78: the long carriage got flanked), square nose, back corners cut | a long carriage for the rails | the cut back corner |
 | Tarantula | hexagon across (0.88 x as long, 1.14 x as wide): widest at the middle legs, a narrow back | a spider's body between six legs (Popcorn's hexagon is even front to back) | the narrow back |
 | Jukebox | arch: a box with a round front | a jukebox | the back corner |
-| Pogo | cross with four short equal feet; the wheels sit in the notches between them | it lands on its feet whichever way it comes down (Wrecker's cross has a long spine) | the four **Feet** (18%, can be torn off) |
+| Pogo | cross with four short equal feet (T81: each foot 35% of the chassis's HP, was 18%); the wheels sit in the notches between them | it lands on its feet whichever way it comes down (Wrecker's cross has a long spine) | the four **Feet** (18%, can be torn off) |
 | Rotisserie | H with a notch in front (tuned: shallower) and a shallow one behind | the pincers on the horn tips pull robots into the notch, over the flame | the **Spit horns** and **Heels** (22% each, can be torn off) |
-| Trebuchet | long wedge (1.06 x as long): full width to the middle, then narrowing to the nose | the scoops slide under | the nose shoulder |
+| Trebuchet | long wedge (T81: 1 x 1, was 1.06 long, 0.95 wide): full width to the middle, then narrowing to the nose | the scoops slide under | the nose shoulder |
 
 New in the engine (`tools/damage-lab/engine.js`, `NG_BODY`, all next-gen only): `plateSplit` (Scavenger): where a wheel sits tucked into the
 open corner of an L, that side gets two plates, each close outside its own wheels ("Left armour" and "Left armour (corner)", the side plate's
