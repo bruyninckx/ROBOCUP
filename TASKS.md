@@ -5,6 +5,10 @@ each list. A task is done when it is on `main` (commit and files stamp in the Do
 
 ## Waiting for Kev
 
+- **K73. After next gen went in (30 Nov):** (a) start the body shapes for the other 25 robots? (b) run the balance
+  re-measure on his PC when the tool is ready? (c) re-record the three rules-page clips with next gen on (they show
+  no pieces flying off, and Vertigo's old square body)?
+
 - **Next-gen arena for Kev (30 Nov).** His words: "give me an arena with latest changes for me to easily check and
   highlight some fights to watch". One page that runs real next-gen fights in the browser (nextgen `612be8a`, files
   9c7c8261): ten picked fights with jump-to-the-moment buttons, and "pick your own":
@@ -225,8 +229,7 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## To do
 
-- **After T76 (next gen in the game), in this order:** (1) tips scenario: why does a box stay open in Bets in some
-  bot runs so the bookie tip never shows (harness or game?); (2) re-measure the matchup table with next gen on, on
+- **After T76 (next gen in the game), in this order:** (1) done in T77 (it was the test); (2) re-measure the matchup table with next gen on, on
   Kev's PC (a `tools\\*.cmd` like the combo hunt), so bookie formula odds and the power map match the fights players
   now see; (3) shapes for the other 25 robots (proposal in `docs/robocus-body-shapes.md`) after Kev's word; (4)
   rules page, rulebook, playtest kit and mates page: parts fly off, damage levels, repairs.
@@ -276,14 +279,16 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## In progress
 
-- **T77. After next gen went in: the tips check that fails some runs, and the players' texts (30 Nov, worker
-  running).** (1) `tools/mp-scenario/tips.js` part 6, "bookie tip shows in bets", passes only some runs since the
-  next-gen work: find out whether a box really stays open in Bets for a player (a game fault) or only the bot game of
-  the test gets stuck, and fix whichever it is. (2) Bring the rules page, rulebook, playtest kit, two-PC test doc and
-  the mates page up to date with what players now see: parts fly off, lost pieces on the card, damage levels, body
-  shapes, the repair. Kev's words: "looks very good, put it in".
-
 ## Done
+
+- **T77. After next gen went in: the tips check, and the players' texts** (30 Nov; merged, files stamp unchanged
+  783275c5: no game file touched). The failing "bookie tip shows in bets" check was the TEST's bot, not the game: it
+  stopped its bot from a 250 ms poll, usually after Bets had passed or after the bot had locked, and then never
+  answered the 30 s "Swap the Entry" question; a player is not blocked. Test made robust: part 6 passes 10 of 10
+  (before 5 of 8); mine: 3 of 3. Texts brought up to date: `rules.html` (section 06, Upkeep repairs, notes that the
+  damage table and balance chart are from before next gen), `docs/rulebook.md`, `docs/playtest-kit.md`,
+  `docs/robocus-playtest-ready.md`, `docs/robocus-two-pc-test.md`, mates page (new section "New since you last
+  looked" with two pictures; stamp line corrected to 783275c5).
 
 - **T76. Next gen put into the real game** (30 Nov, Kev: "looks very good, put it in"; asked which, he chose "Yes,
   into the real game"). `nextgen` (612be8a: parts that fly off for all 33 robots, lost pieces on the card and in the
