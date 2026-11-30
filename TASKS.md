@@ -5,12 +5,9 @@ each list. A task is done when it is on `main` (commit and files stamp in the Do
 
 ## Waiting for Kev
 
-- **K74. After all 33 shapes (30 Nov):** (a) run `tools\\rebalance.cmd` (about 3 h) and attach
-  `rebalance-results.json.gz` and `report.md`; (b) Tarantula about 12 points down: leave to the re-measure or widen
-  its back? (c) Gyro looks the same with its shell on: fine? (d) side plates along all wheels hide part of the
-  outline (Popcorn, Wrecker): fine? (e) Blacksmith +7.4 with the anvil: leave or trim? (f) Grandmaster is an oval
-  because a true disc won 10 points: keep?
-
+- **K75. After the re-measure (30 Nov):** which to fix first: level 4 too close to level 3; Grandmaster and Pincher
+  too strong, Gyro and Yoyo too weak; and re-run the combo hunt on his PC with fly-off on? Still open from K74:
+  Gyro looks the same with its shell on; side plates hide part of the outline (Popcorn, Wrecker); Blacksmith +7.4.
 - **Next-gen arena for Kev (30 Nov).** His words: "give me an arena with latest changes for me to easily check and
   highlight some fights to watch". One page that runs real next-gen fights in the browser (nextgen `612be8a`, files
   9c7c8261): ten picked fights with jump-to-the-moment buttons, and "pick your own":
@@ -231,6 +228,12 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## To do
 
+- **After the re-measure (T80), waiting for Kev's choice of what to fix:** (1) level 4 is barely above level 3 now
+  (56%): raise the level-4 robots (Pogo, Trebuchet, Railgun, Orbiter, Bricklayer lost 6-11 points) or accept; (2)
+  Grandmaster (75% vs the field at level 3) and Pincher (+13) too strong for their level, Gyro (10% vs its own
+  level) and Yoyo too weak; (3) re-run the combo hunt with fly-off on (`combo-hunt.js` needs `flyoff: true` first)
+  so epic combos and great fits are true again; (4) lost-piece costs (`flyoff.js gone`) for the reshaped robots.
+
 - **After T76 (next gen in the game), in this order:** (1) done in T77 (it was the test); (2) re-measure the matchup table with next gen on, on
   Kev's PC (a `tools\\*.cmd` like the combo hunt), so bookie formula odds and the power map match the fights players
   now see; (3) shapes for the other 25 robots (proposal in `docs/robocus-body-shapes.md`) after Kev's word; (4)
@@ -282,6 +285,15 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 ## In progress
 
 ## Done
+
+- **T80. Balance re-measure applied** (30 Nov; Kev ran `tools\\rebalance.cmd`: 354,816 fights in 2 h 29 min, 39.6 a
+  second; results fetched from his folder, kept in `tools/damage-lab/rebalance/kev-2026-11-30/`). New matchup table in
+  the game: BUILD 2.1 2026-11-30f, files stamp 9fac6118. Checks: fingerprint 470f6923, sync 89a95280, game-sim 2/2,
+  mp-test OK desyncs 0 x3. What the report shows: levels still in order but closer together (a level up wins 71 / 66
+  / 62 / 56%, was 74 / 70 / 69 / 63); two robots rate past the next level's average (Grandmaster L3, Yoyo L2 the
+  other way: below); moved most vs the field: Pincher +13, Grandmaster +12, Mincer +9, Pogo -11, Trebuchet -9,
+  Scavenger -7, Railgun -7, Tarantula -6, Gyro -6 (Gyro wins 10% against its own level); 193 of 528 pairs change
+  bookie band. NOT refreshed: combo-hunt tables, lost-piece costs, wear and arena tables (see To do).
 
 - **T78. New body shapes for the other 25 robots** (30 Nov, Kev: "start new body shape for 25, don't change rules
   page, remeasure balance yes"; in the game: BUILD 2.1 2026-11-30e, files stamp 27403a1d). All 33 robots now have

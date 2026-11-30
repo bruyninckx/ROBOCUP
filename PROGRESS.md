@@ -1,5 +1,11 @@
 # ROBOCUS progress
 
+## 2026-11-30 (orchestrator): T80 balance re-measure applied
+Kev ran `tools\\rebalance.cmd` on his PC (354,816 fights, 2 h 29 min). Results in `tools/damage-lab/rebalance/kev-2026-11-30/`
+(`report.md`, `rebalance-results.json.gz`). Applied with `rebalance-apply.js`: `matrix-data.json` → `src2/matrix.js`; BUILD 2.1
+2026-11-30f, files 9fac6118. Fights unchanged (fingerprint 470f6923, sync 89a95280); game-sim 2/2; mp-test OK, desyncs 0.
+Findings and what is not refreshed: TASKS.md T80 and To do.
+
 ## Who owns what
 
 Kev: fill in or change this split. Each assistant only edits its own areas.
