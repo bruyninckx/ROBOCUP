@@ -7,7 +7,7 @@ const { chromium } = require('playwright'), path = require('path');
 const PLK = require('./planck-local.js'), PL = PLK.find('');
 const OUT = process.argv[2] || '/home/claude/out', MODE = process.argv[3] || 'robots', ARG = process.argv[4] || '', TAG = process.env.TAG || 't74';
 (async () => {
-  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: MODE === 'fights' ? 2 : 1 }), errs = [];
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: MODE === 'fights' || MODE === 'shapefights' ? 2 : 1 }), errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await PLK.route(p, PL);
   await p.goto('file://' + path.resolve(__dirname, '../prototypes/flyoff-lab.html')); await p.waitForTimeout(300);
@@ -18,6 +18,27 @@ const OUT = process.argv[2] || '/home/claude/out', MODE = process.argv[3] || 'ro
       [['0 new', 0], ['1 scuffed', 1], ['2 dented', 2], ['3 torn open', 3], ['wreck (counted out)', 3, 1]].forEach(([t, k, w], i) => { const im = VW.portrait(Object.assign(LU.build(nm), { flyoffKeep: true }), sz, { lv: { drive: k, weapon: k, body: k }, wreck: !!w }), X = 10 + i * (sz + 10);
         x.fillStyle = '#E4DCCB'; x.fillRect(X, 34, sz, sz); x.drawImage(im, X, 34); x.strokeStyle = '#2B2118'; x.strokeRect(X, 34, sz, sz); x.fillStyle = '#2B2118'; x.font = '600 16px system-ui'; x.fillText(t, X + 4, 34 + sz + 20); });
       document.body.innerHTML = ''; document.body.appendChild(c); }, who, `${OUT}/${TAG}-levels-${who}.png`);
+  }
+
+  if (MODE === 'shapes') await sheet(() => { const L = window.DamageLab, LU = window.Lineup, VW = window.RobocusView, names = ['Thumper'].concat(Object.keys(L.NG_BODY)), sz = 200, cw = 2 * sz + 40;
+    const c = document.createElement('canvas'); c.width = 4 * cw + 10; c.height = 2 * (sz + 50) + 50; c.id = 'sheet'; const x = c.getContext('2d'); x.fillStyle = '#EFE8DA'; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#2B2118'; x.font = '700 20px system-ui'; x.fillText('Next-gen body shapes: each robot as it was (left) and its new shape (right)', 10, 28);
+    names.forEach((nm, k) => { const X = 10 + (k % 4) * cw, Y = 44 + Math.floor(k / 4) * (sz + 50);
+      [false, true].forEach((ng, j) => { const im = VW.portrait(Object.assign(LU.build(nm), { flyoffKeep: true }), sz, { shapes: ng }); x.fillStyle = '#E4DCCB'; x.fillRect(X + j * (sz + 6), Y, sz, sz); x.drawImage(im, X + j * (sz + 6), Y); x.strokeStyle = '#2B2118'; x.strokeRect(X + j * (sz + 6), Y, sz, sz); });
+      x.fillStyle = '#2B2118'; x.font = '600 16px system-ui'; x.fillText(nm + ' · ' + (L.NG_BODY[nm] ? L.NG_BODY[nm].shape : 'square (reference, unchanged)'), X, Y + sz + 20); });
+    document.body.innerHTML = ''; document.body.appendChild(c); return names.length; }, null, `${OUT}/t75-shapes-before-after.png`);
+
+  if (MODE === 'shapefights') for (const [who, opp, at] of [['Thumper', 'Mauler', 14], ['Bricklayer', 'Scythe', 14], ['Hornet', 'Pincher', 10], ['Vertigo', 'Wrecker', 12], ['Thwacker', 'Mincer', 16], ['Snapjaw', 'Gaucho', 14], ['Buzzkill', 'Forklift', 18], ['Angler', 'Yoyo', 16]]) {
+    const box = await p.evaluate(([who, opp, at]) => { const L = window.DamageLab, LU = window.Lineup, VW = window.RobocusView;
+      let S, seed = 1; for (; seed < 30; seed++) { S = L.create({ a: LU.build(who), b: LU.build(opp), seed, arena: 'open', flyoff: true, countdown: 0 }); while (S.t < at && !S.over) { L.step(S); S.fx.length = 0; }
+        const [A, B] = S.robots, pa = A.body.getPosition(), pb = B.body.getPosition(); if (A.alive && B.alive && !A.flipped && Math.hypot(pa.x - pb.x, pa.y - pb.y) < 2) break; }
+      VW.play(S, { title: who + ' (' + L.NG_BODY[who] ? '' : '' + ') vs ' + opp }); document.querySelector('.fv-pause').click();
+      const ps = S.robots.map(R => R.body.getPosition()), cx = (ps[0].x + ps[1].x) / 2, cy = (ps[0].y + ps[1].y) / 2, span = Math.max(2.4, Math.abs(ps[0].x - ps[1].x) + 1.6, Math.abs(ps[0].y - ps[1].y) + 1.6);
+      const a = VW.clientOf(cx - span / 2, cy - span / 2), c = VW.clientOf(cx + span / 2, cy + span / 2), cvr = document.querySelector('.fv-arena canvas').getBoundingClientRect(), v = L.dmgLevels(S.robots[0]);
+      return { x: Math.min(a[0], c[0]), y: Math.min(a[1], c[1]), w: Math.abs(c[0] - a[0]), h: Math.abs(c[1] - a[1]), cv: { x: cvr.left, y: cvr.top, w: cvr.width, h: cvr.height }, t: S.t, seed, lv: 'drive ' + v.drive + ', weapon ' + v.weapon + ', body ' + v.body }; }, [who, opp, at]);
+    await p.waitForTimeout(350); const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), cv = box.cv, x = cl(box.x, cv.x, cv.x + cv.w - 50), y = cl(box.y, cv.y, cv.y + cv.h - 50);
+    await p.screenshot({ path: `${OUT}/t75-fight-${who}.png`, clip: { x, y, width: Math.min(box.w, cv.x + cv.w - x), height: Math.min(box.h, cv.y + cv.h - y) } });
+    console.log(`${OUT}/t75-fight-${who}.png: vs ${opp} seed ${box.seed} t ${box.t.toFixed(1)} s (${box.lv})`); await p.evaluate(() => window.RobocusView.close());
   }
   if (MODE === 'all') await sheet(() => { const LU = window.Lineup, VW = window.RobocusView, names = Object.keys(LU.ROBOTS).concat(Object.keys(LU.ROBOTS4)), sz = 96, cols = 3, cw = 4 * (sz + 4) + 110, rows = Math.ceil(names.length / cols);
     const c = document.createElement('canvas'); c.width = cols * cw + 10; c.height = rows * (sz + 8) + 50; c.id = 'sheet'; const x = c.getContext('2d'); x.fillStyle = '#EFE8DA'; x.fillRect(0, 0, c.width, c.height);

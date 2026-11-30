@@ -467,7 +467,7 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     Vertigo: { shape: 'wedge', hullShape: 'wedge', soft: [1, 0] },          // a wedge nose round the disc; soft spot: the thin nose
     Thwacker: { shape: 'round', hullShape: 'round', soft: [-1, 0] },       // a round shell that spins its tail; soft spot: the tail root at the back
     Snapjaw: { shape: 'L', soft: [-0.65, -0.6], hull: (hl, hw) => ({ main: rectP(-0.3 * hl, hl, -hw, hw), ext: [{ label: 'Hook arm', v: rectP(-hl, -0.3 * hl, -hw, -0.15 * hw) }] }) },   // jaws on a full-width front; one arm runs back along the left side
-    Buzzkill: { shape: 'T', soft: [-1, 0], hull: (hl, hw) => ({ main: rectP(0, hl, -1.12 * hw, 1.12 * hw), ext: [{ label: 'Tail', v: rectP(-hl - 0.08, 0, -0.38 * hw, 0.38 * hw) }] }) },   // a wide crossbar under the bar, a thin tail behind
+    Buzzkill: { shape: 'T', soft: [-1, 0], extHp: 0.5, hull: (hl, hw) => ({ main: rectP(0, hl, -1.1 * hw, 1.1 * hw), ext: [{ label: 'Tail', v: rectP(-hl - 0.06, 0, -0.5 * hw, 0.5 * hw) }] }) },   // a wide crossbar under the bar, a thin tail behind (tuned: tail 0.76 -> 1.0 of the hull's half width, its hit points 0.32 -> 0.5 of the chassis's)
     Angler: { shape: 'fork', soft: [-0.7, 0.7], hull: (hl, hw) => ({ main: rectP(-0.15 * hl, hl, -hw, hw), ext: [{ label: 'Prong (left)', v: rectP(-hl - 0.06, -0.15 * hl, -hw, -0.42 * hw) }, { label: 'Prong (right)', v: rectP(-hl - 0.06, -0.15 * hl, 0.42 * hw, hw) }], noRear: true }) },   // a U open at the back: it trawls robots behind it
   };
   const NG_EXT_HP = 0.32;   // an extra hull piece's hit points, as a share of the chassis's
@@ -903,7 +903,7 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     const cm = C.mass + extraMass, aAll = HP ? HP.reduce((t, P) => t + area(P), 0) : 1, rearM = HB && HB.noRear && a.rear > 0 ? 2.5 * a.rear * (BUMPERS[spec.bumper] || BUMPERS.steel).massK : 0;
     const chassis = addPart('chassis', 'Chassis', 'chassis', HB ? HB.main : hullVerts(spec.shape, hl, hw), { mass: HB ? cm * area(HB.main) / aAll : cm, hp: C.hp, thr: 2, z: 1 });
     R.chassis = chassis;
-    if (HB) for (const e of HB.ext) { const q = addPart('armour', e.label, 'armour', e.v, { mass: cm * area(e.v) / aAll + rearM / HB.ext.length, hp: C.hp * NG_EXT_HP, thr: 2, rest: 0.15 }); q.ext = true; }   // T75: the extra hull pieces (their share of the weight; a fork's rear plate weight goes into its prongs)
+    if (HB) for (const e of HB.ext) { const q = addPart('armour', e.label, 'armour', e.v, { mass: cm * area(e.v) / aAll + rearM / HB.ext.length, hp: C.hp * (NB.extHp || NG_EXT_HP), thr: 2, rest: 0.15 }); q.ext = true; }   // T75: the extra hull pieces (their share of the weight; a fork's rear plate weight goes into its prongs)
     if (NB) { R.ng = NB.shape; R.ngSoft = NB.soft ? [NB.soft[0] * hl, NB.soft[1] * hw] : null; }
     // wheels + their motors
     for (const side of [-1, 1]) for (const xx of wx) {

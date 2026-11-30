@@ -2277,7 +2277,7 @@
     const key = size + '|' + JSON.stringify(spec) + (o || V.dmgLv || V.ng ? '|' + JSON.stringify(o || 0) + (V.dmgLv ? 'L' : '') + (V.ng ? 'N' : '') : '');
     if (PCACHE.has(key)) return PCACHE.get(key);
     const c = document.createElement('canvas'); c.width = c.height = size;
-    const ng = !!((o && o.shapes) || V.dmgLv || V.ng), P = L.create({ a: spec, b: spec, seed: 1, shapes: ng }), R = P.robots[0];   // T75: next-gen pictures show the next-gen body shapes
+    const ng = o && o.shapes != null ? !!o.shapes : !!(V.dmgLv || V.ng), P = L.create({ a: spec, b: spec, seed: 1, shapes: ng }), R = P.robots[0];   // T75: next-gen pictures show the next-gen body shapes
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     let bR = R; if (spec.flyoffGone || (spec.wear && spec.wear.fo)) { const s2 = Object.assign({}, spec); delete s2.flyoffGone; if (s2.wear) { s2.wear = Object.assign({}, s2.wear); delete s2.wear.fo; } s2.flyoffKeep = true; bR = L.create({ a: s2, b: s2, seed: 1, shapes: ng }).robots[0]; } // T71c: a robot without its piece is framed like the robot as it comes (same scale, same centre)
     for (const q of bR.parts) if (q.attached || q.kind === 'chassis') for (const [x, y] of q.home) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
