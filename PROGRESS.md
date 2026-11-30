@@ -1,5 +1,16 @@
 # ROBOCUS progress
 
+## 2026-11-30 (worker, T81): balance tune after the re-measure
+Kev: "1 and 2 yes". Next-gen-only levers (switch off unchanged: fingerprint 470f6923, sync 89a95280). Why they moved, measured
+(`tools/damage-lab/tune-ng.js`, 256 fights a robot): Pogo and Bricklayer lost their only weapon (casing, brick stack) too often;
+Railgun and Trebuchet were hurt by their own stretched shapes; Orbiter by its rotor lock; Grandmaster and Pincher rose because the
+field got weaker around them (their own piece and shape add ~nothing); Gyro's shell came off in almost every fight against Yoyo
+and Pincher. Changes: piece pools (Pogo 170, Bricklayer 115, Trebuchet 110, Orbiter 140), Pogo's feet 35% HP, shapes (Bricklayer
+0.88 x 1.14, Railgun 1.0 x 0.96, Trebuchet 1 x 1), a new next-gen-only power dial NG_BODY.ngK (Grandmaster 0.88, Pincher 0.93),
+Gyro's shell feed grindK 0.35 for saw bites and squeezes. After (vs the field): Pogo 75.4, Bricklayer 73.8, Trebuchet 75.8, Railgun
+72.3, Orbiter 76.2, Grandmaster 65.6, Pincher 51.2, Gyro 55.1 (own level 27.3 on 384). Level 3 → 4: 64.6% ± 2.1 (2,016 fights).
+Details: docs/robocus-rebalance.md "Tune after the first run". BUILD 2.1 2026-11-30g. Kev's full re-run follows the merge.
+
 ## 2026-11-30 (orchestrator): T80 balance re-measure applied
 Kev ran `tools\\rebalance.cmd` on his PC (354,816 fights, 2 h 29 min). Results in `tools/damage-lab/rebalance/kev-2026-11-30/`
 (`report.md`, `rebalance-results.json.gz`). Applied with `rebalance-apply.js`: `matrix-data.json` → `src2/matrix.js`; BUILD 2.1

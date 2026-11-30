@@ -122,3 +122,14 @@ others, 8 fights each, sides swapped: 256 fights a robot; `--set` changes a FLYO
 Tried and dropped for Gyro: a bigger shell pool (200: own level 22%, field 61; 220 with ngK 0.95: 19% / 54; 260 with 0.92: 17% / 56):
 it made Gyro stronger against everyone, not against its own level. Angler and Whaler beat Gyro whether its shell is on or not
 (Angler 23-25%, Whaler 3-6% with next gen off too): that is the hook and the harpoon against a shell spinner, not next gen.
+
+**Level 3 → 4** (every level 3 robot against every level 4 robot, 42 fights a pair, sides swapped: 2,016 fights): level 4 wins
+**64.6% ± 2.1** (Kev's run: 56% ± 1, before next gen 63% ± 3). Each level 4 robot against level 3: Orbiter 80, Jukebox 71, Pogo 71,
+Trebuchet 65, Rotisserie 62, Lodestone 57, Bricklayer 55, Railgun 55. Level 3 against level 4: Hydra 50, Slingshot 42, Tarantula 36,
+Scavenger 35, Grandmaster 26, Gaucho 24.
+
+**Honest limits.** 256 fights a robot is good to about ± 6 points; Kev's full re-run of `tools\rebalance.cmd` (about 2.5 h on his
+PC) is the final word and should follow this merge. Until then the bookie's matchup table (`matrix-data.json` / `src2/matrix.js`,
+not touched by hand) is a little stale for these eight robots. With next gen off nothing changed: fingerprint 470f6923, sync
+89a95280. Railgun is at the low end (72.3; its fully old shape measured 80.9 ± 4.8, so the next step, if Kev's run shows it low,
+is its last bit of stretch).
