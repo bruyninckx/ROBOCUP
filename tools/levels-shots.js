@@ -52,11 +52,12 @@ const OUT = process.argv[2] || '/home/claude/out', MODE = process.argv[3] || 'ro
   }
   // T78a: a batch of reshaped robots, old and new portrait side by side (ARG: the robots), and every reshaped robot so far (new only)
   const B78 = 'Forklift,Mincer,Popcorn,Scythe,Wrecker,Blacksmith,Corkscrew,Mauler,Gyro,Pincher,Whaler,Yoyo,Gaucho';
+  if (process.env.GONE) await p.evaluate(() => { window.__gone = true; });
   if (MODE === 'shapesB') await sheet(list => { const L = window.DamageLab, LU = window.Lineup, VW = window.RobocusView, names = list.split(','), sz = 220, cw = 2 * sz + 30, cols = 3;
     const c = document.createElement('canvas'); c.width = cols * cw + 10; c.height = Math.ceil(names.length / cols) * (sz + 46) + 50; c.id = 'sheet'; const x = c.getContext('2d'); x.fillStyle = '#EFE8DA'; x.fillRect(0, 0, c.width, c.height);
     x.fillStyle = '#2B2118'; x.font = '700 20px system-ui'; x.fillText('New body shapes (T78a): each robot as it was (left) and its new shape (right)', 10, 28);
     names.forEach((nm, k) => { const X = 10 + (k % cols) * cw, Y = 44 + Math.floor(k / cols) * (sz + 46);
-      const bare = nm === 'Gyro';   // its shell hides the body: shown with the shell off
+      const bare = nm === 'Gyro' || !!window.__gone;   // its shell hides the body: shown with the shell off (GONE=1: every robot without its piece)
       [false, true].forEach((ng, j) => { const im = VW.portrait(Object.assign(LU.build(nm), bare ? { flyoffGone: true } : { flyoffKeep: true }), sz, { shapes: ng }); x.fillStyle = '#E4DCCB'; x.fillRect(X + j * (sz + 6), Y, sz, sz); x.drawImage(im, X + j * (sz + 6), Y); x.strokeStyle = '#2B2118'; x.strokeRect(X + j * (sz + 6), Y, sz, sz); });
       x.fillStyle = '#2B2118'; x.font = '600 16px system-ui'; x.fillText(nm + ' · ' + (L.NG_BODY[nm] ? L.NG_BODY[nm].shape : '-') + (bare ? ' · shell off' : ''), X, Y + sz + 20); });
     document.body.innerHTML = ''; document.body.appendChild(c); return names.length; }, ARG || B78, `${OUT}/${TAG}-shapes-before-after.png`);
