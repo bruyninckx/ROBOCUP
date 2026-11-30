@@ -460,6 +460,7 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
    * soft: where the shape's soft spot is (x in hl, y in hw), for the damage drawing (T74). Thumper stays square: the reference.
    * Off (the default, and every current-game fight): nothing here runs. */
   const rectP = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const ngoly = (cx, cy, rx, ry, n) => { const v = []; for (let k = 0; k < n; k++) { const a = (k + 0.5) / n * TAU - Math.PI; v.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return v; };   // T78b: a regular n-gon (an ellipse if rx != ry)
   const NG_BODY = {
     Bricklayer: { shape: 'wide', kl: 0.8, kw: 1.25, soft: [0.6, -1] },   // a wide, low dozer: room for the crane, hard to turn round; soft spot: its long flanks
     Hornet: { shape: 'narrow', kl: 1.22, kw: 0.8, soft: [-1, 0] },        // a long thin dart behind the spear; soft spot: the long tail end
@@ -485,6 +486,24 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     Whaler: { shape: 'boat (pointed bow)', exact: true, kl: 1.12, kw: 0.88, soft: [-0.85, -0.75], hull: (hl, hw) => ({ main: [[-hl, -0.8 * hw], [0.4 * hl, -hw], [hl, -0.18 * hw], [hl, 0.18 * hw], [0.4 * hl, hw], [-hl, 0.8 * hw]], ext: [] }) },   // a boat: a pointed bow with the harpoon in it, a flat stern
     Yoyo: { shape: 'drum (short, wide, round)', exact: true, kl: 0.88, kw: 1.14, plateK: 0.8, soft: [0, -1], hull: (hl, hw) => { const v = []; for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * TAU - Math.PI; v.push([Math.cos(a) * hl / Math.cos(Math.PI / 8), Math.sin(a) * hw / Math.cos(Math.PI / 8)]); } return { main: v, ext: [] }; } },   // a short wide drum, like the yo-yo it throws
     Gaucho: { shape: 'arrow (rear wings)', exact: true, soft: [-0.6, 0.85], extHp: 0.4, hull: (hl, hw) => ({ main: [[-hl, -0.84 * hw], [0.55 * hl, -0.84 * hw], [hl, -0.36 * hw], [hl, 0.36 * hw], [0.55 * hl, 0.84 * hw], [-hl, 0.84 * hw]], ext: [{ label: 'Left wing', v: rectP(-hl, -0.15 * hl, -1.12 * hw, -0.84 * hw) }, { label: 'Right wing', v: rectP(-hl, -0.15 * hl, 0.84 * hw, 1.12 * hw) }] }) },   // a slim body with the nose saw on its point and two wings at the back, the rear wheels on the wing tips
+    /* T78b (30 Nov, Kev: "start new body shape for 25"): the last twelve, batch B (same exact rules as batch A). Hull pieces get few hit
+     * points (batch A: Pincher's four at 40% added too much), and hits on them feed the breakaway piece as chassis hits there did. */
+    Grandmaster: { shape: 'oval', exact: true, soft: [-0.95, 0.3], hull: (hl, hw) => ({ main: ngoly(0, 0, hl, 1.04 * hw, 16), ext: [] }) },   // a smooth oval: the carousel of tools runs round its rim (tuned: a true disc, 0.93 of its length across, won +9.8)
+    Orbiter: { shape: 'coin (notched flanks)', exact: true, soft: [0, 0.7], extHp: 0.12, hull: (hl, hw) => { const r = hl, yc = 0.66 * hw, xn = 0.3 * hl, al = Math.asin(yc / r), xe = Math.sqrt(r * r - yc * yc), main = [];
+      for (let k = 0; k <= 6; k++) { const a = -al + 2 * al * k / 6; main.push([Math.cos(a) * r, Math.sin(a) * r]); } for (let k = 0; k <= 6; k++) { const a = Math.PI - al + 2 * al * k / 6; main.push([Math.cos(a) * r, Math.sin(a) * r]); }
+      const lobe = (sx, sy) => { const v = []; for (let k = 0; k <= 5; k++) { const x = xn + (xe - xn) * k / 5; v.push([sx * x, sy * Math.sqrt(r * r - x * x)]); } v.push([sx * xn, sy * yc]); return v; };
+      return { main, ext: [{ label: 'Rim lobe (front left)', v: lobe(1, -1) }, { label: 'Rim lobe (front right)', v: lobe(1, 1) }, { label: 'Rim lobe (back left)', v: lobe(-1, -1) }, { label: 'Rim lobe (back right)', v: lobe(-1, 1) }] }; } },   // a round top with a notch in each flank where its blades dock
+    Hydra: { shape: 'wide (chamfered)', exact: true, kl: 0.88, kw: 1.14, soft: [-1, 0.6], hull: (hl, hw) => { const c = 0.45 * hw; return { main: [[-hl, -hw + c], [-hl + c, -hw], [hl - c, -hw], [hl, -hw + c], [hl, hw - c], [hl - c, hw], [-hl + c, hw], [-hl, hw - c]], ext: [] }; } },   // a low, broad turret base on its tracks: the arm and the side heads swing over it
+    Lodestone: { shape: 'horseshoe', exact: true, kl: 1.08, soft: [0.75, -0.7], extHp: 0.35, hull: (hl, hw) => { const cx = -hl + hw, v = [[0.3 * hl, -hw]]; for (let k = 0; k <= 8; k++) { const a = -Math.PI / 2 - Math.PI * k / 8; v.push([cx + Math.cos(a) * hw, Math.sin(a) * hw]); } v.push([0.3 * hl, hw]);
+      return { main: v.reverse(), ext: [{ label: 'Pole (left)', v: rectP(0.3 * hl, hl, -hw, -0.28 * hw) }, { label: 'Pole (right)', v: rectP(0.3 * hl, hl, 0.28 * hw, hw) }] }; } },   // a horseshoe magnet: round at the back, two poles at the front either side of the drum
+    Scavenger: { shape: 'L', exact: true, plateSplit: true, kl: 1.06, kw: 0.96, soft: [-0.7, 0.55], extHp: 0.4, hopper: [-0.7, 0.4], hull: (hl, hw) => ({ main: rectP(-0.45 * hl, hl, -hw, hw), ext: [{ label: 'Hopper arm', v: rectP(-hl - 0.04, -0.45 * hl, -0.2 * hw, hw) }] }) },   // the intake across a full-width front, the hopper on a long arm down its right side (Snapjaw's arm is on the left; tuned: the first arm, longer and thinner, lost 14.5 points)
+    Slingshot: { shape: 'narrow (coffin)', exact: true, kl: 1.08, kw: 0.92, soft: [-1, 0], hull: (hl, hw) => ({ main: [[-hl, -0.62 * hw], [-0.55 * hl, -hw], [0.45 * hl, -hw], [hl, -0.85 * hw], [hl, 0.85 * hw], [0.45 * hl, hw], [-0.55 * hl, hw], [-hl, 0.62 * hw]], ext: [] }) },   // a long body tapered at both ends: it flings itself prow first like a dart (tuned: the first, 1.12 x 0.88 with a 0.7 nose, lost 8.6)
+    Railgun: { shape: 'narrow (long, straight)', exact: true, kl: 1.2, kw: 0.78, soft: [-1, -0.7], hull: (hl, hw) => ({ main: [[-hl, -0.62 * hw], [-0.8 * hl, -hw], [hl, -hw], [hl, hw], [-0.8 * hl, hw], [-hl, 0.62 * hw]], ext: [] }) },   // a long straight carriage for the rails, a square nose, the back corners cut
+    Tarantula: { shape: 'hexagon across (spider)', exact: true, kl: 0.88, kw: 1.14, soft: [-0.7, -0.5], hull: (hl, hw) => ({ main: [[-hl, -0.34 * hw], [-0.1 * hl, -hw], [hl, -0.64 * hw], [hl, 0.64 * hw], [-0.1 * hl, hw], [-hl, 0.34 * hw]], ext: [] }) },   // wider than long, widest at the middle legs, a narrow abdomen at the back (unlike Popcorn's, which is even front to back)
+    Jukebox: { shape: 'arch (rounded front)', exact: true, soft: [-1, -0.8], hull: (hl, hw) => { const cx = hl - hw, v = [[-hl, -hw]]; for (let k = 0; k <= 8; k++) { const a = -Math.PI / 2 + Math.PI * k / 8; v.push([cx + Math.cos(a) * hw, Math.sin(a) * hw]); } v.push([-hl, hw]); return { main: v, ext: [] }; } },   // a jukebox: a box with a round arch at the front, where the turntable is
+    Pogo: { shape: 'cross (four feet)', exact: true, soft: [0.55, -0.55], extHp: 0.18, hull: (hl, hw) => ({ main: rectP(-0.66 * hl, 0.66 * hl, -0.66 * hw, 0.66 * hw), ext: [{ label: 'Foot (front)', v: rectP(0.66 * hl, hl, -0.48 * hw, 0.48 * hw) }, { label: 'Foot (back)', v: rectP(-hl, -0.66 * hl, -0.48 * hw, 0.48 * hw) }, { label: 'Foot (left)', v: rectP(-0.48 * hl, 0.48 * hl, -hw, -0.66 * hw) }, { label: 'Foot (right)', v: rectP(-0.48 * hl, 0.48 * hl, 0.66 * hw, hw) }] }) },   // four short equal feet: it lands on its feet whichever way it comes down; the wheels sit in the notches between them
+    Rotisserie: { shape: 'H (front notch)', exact: true, soft: [-0.85, -0.8], extHp: 0.22, hull: (hl, hw) => ({ main: rectP(-0.76 * hl, 0.6 * hl, -hw, hw), ext: [{ label: 'Spit horn (left)', v: rectP(0.6 * hl, hl, -hw, -0.5 * hw) }, { label: 'Spit horn (right)', v: rectP(0.6 * hl, hl, 0.5 * hw, hw) }, { label: 'Heel (left)', v: rectP(-hl, -0.76 * hl, -hw, -0.5 * hw) }, { label: 'Heel (right)', v: rectP(-hl, -0.76 * hl, 0.5 * hw, hw) }] }) },   // the pincers on the horn tips pull robots into the wide notch, over the flame: onto the spit (tuned: the first notch, twice as deep, 1.08 wide, won +9.0)
+    Trebuchet: { shape: 'wedge (long)', exact: true, kl: 1.06, kw: 0.95, soft: [0.8, 0.55], hull: (hl, hw) => ({ main: [[-hl, -0.86 * hw], [-0.85 * hl, -hw], [0.4 * hl, -hw], [hl, -0.7 * hw], [hl, 0.7 * hw], [0.4 * hl, hw], [-0.85 * hl, hw], [-hl, 0.86 * hw]], ext: [] }) },   // a long low wedge, narrowing to the nose: the scoops slide under (tuned: the first, narrowing from the middle to 0.62 at the nose, 1.12 long, tucked its front wheels in and lost 14.8)
   };
   // T78a: the width of a convex polygon at x ([ymin, ymax]; x clamped into its length)
   function spanAt(P, x) { const xs = P.map(q => q[0]); x = clamp(x, Math.min(...xs), Math.max(...xs)); let a = 1e9, b = -1e9;
@@ -927,7 +946,7 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     const chassis = addPart('chassis', 'Chassis', 'chassis', HB ? HB.main : hullVerts(spec.shape, hl, hw), { mass: HB ? cm * area(HB.main) / aAll : cm, hp: C.hp, thr: 2, z: 1 });
     R.chassis = chassis;
     if (HB) for (const e of HB.ext) { const q = addPart('armour', e.label, 'armour', e.v, { mass: cm * area(e.v) / aAll + rearM / HB.ext.length, hp: C.hp * (NB.extHp || NG_EXT_HP), thr: 2, rest: 0.15 }); q.ext = true; }   // T75: the extra hull pieces (their share of the weight; a fork's rear plate weight goes into its prongs)
-    if (NB) { R.ng = NB.shape; R.ngSoft = NB.soft ? [NB.soft[0] * hl, NB.soft[1] * hw] : null; }
+    if (NB) { R.ng = NB.shape; R.ngSoft = NB.soft ? [NB.soft[0] * hl, NB.soft[1] * hw] : null; if (NB.hopper) R.ngHopper = [NB.hopper[0] * hl, NB.hopper[1] * hw]; }   // (T78b: where Scavenger's hopper is drawn, on its arm)
     // wheels + their motors
     for (const side of [-1, 1]) for (const xx of wx) {
       const nm = (side < 0 ? 'Left' : 'Right') + (wheelsN === 6 ? (xx > 0 ? ' front' : xx < 0 ? ' rear' : ' middle') : wheelsN === 4 ? (xx > 0 ? ' front' : ' rear') : '');
@@ -946,6 +965,15 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     const amat = lvl => ({ hp: 30 * lvl * BB.hpK, thr: 3 * lvl * BB.thrK, rest: BB.rest, sharp: BK === 'spiked' ? 1.6 : 0.35 });
     if (a.side > 0) for (const side of [-1, 1]) {
       // plates follow the hull: bevelled ends on chamfered and round hulls, a swept-back front on the wedge
+      if (EX && NB.plateSplit) { const hs = wx.map(xw => hwAt(xw, side)), mx = Math.max(...hs);   // T78b: where a wheel sits tucked into an open corner (an L), that side gets two plates, each close outside its own wheels
+        if (mx - Math.min(...hs) > 0.1 * hw) { const t = plate(a.side), A0 = amat(a.side), G = [wx.filter((xw, j) => hs[j] > mx - 0.05 * hw), wx.filter((xw, j) => hs[j] <= mx - 0.05 * hw)];
+          const segs = G.map((g, gi) => { let x0 = Math.min(...g.map(xw => xw - whx - 0.02)), x1 = Math.max(...g.map(xw => xw + whx + 0.02)); const y = Math.max(...g.map(xw => hwAt(xw, side))) + 0.075 + why + 0.015;
+            if (!gi) for (let j = 0; j <= 40; j++) { const x = hxMin + (hxMax - hxMin) * j / 40; if (wAt(x, side) > mx - 0.05 * hw) { x0 = Math.min(x0, x - 0.03 * hl); x1 = Math.max(x1, x + 0.03 * hl); } }
+            return { x0: x0 + 0.03 * hl, x1: x1 - 0.03 * hl, y }; });
+          const Lt = segs.reduce((s2, g) => s2 + g.x1 - g.x0, 0);
+          segs.forEach((g, gi) => { const f = (g.x1 - g.x0) / Lt, pv = [[g.x0, side * g.y], [g.x1, side * g.y], [g.x1, side * (g.y + t)], [g.x0, side * (g.y + t)]]; if (side > 0) pv.reverse();
+            addPart('armour', (side < 0 ? 'Left' : 'Right') + ' armour' + (gi ? ' (corner)' : ''), 'armour', pv, Object.assign({}, A0, { mass: 3.5 * a.side * BB.massK * f, hp: A0.hp * f })); });
+          continue; } }
       let sx0 = -hl, sx1 = hl, sw = hw;   // T75: on a hull of several pieces the plate covers the stretch where that side is widest
       if (HP) { sw = Math.max(...HP.map(P => Math.max(...P.map(q => side * q[1])))); sx0 = 1e9; sx1 = -1e9; for (const P of HP) if (Math.max(...P.map(q => side * q[1])) > sw - 1e-6) { for (const q of P) { sx0 = Math.min(sx0, q[0]); sx1 = Math.max(sx1, q[0]); } } }
       if (EX) { sx0 = 1e9; sx1 = -1e9; const k = NB.plateK || 0.85; for (let j = 0; j <= 40; j++) { const x = hxMin + (hxMax - hxMin) * j / 40; if (wAt(x, side) >= k * sw - 1e-6) { sx0 = Math.min(sx0, x); sx1 = Math.max(sx1, x); } } sx0 -= 0.03 * hl; sx1 += 0.03 * hl; for (const xw of wx) { sx0 = Math.min(sx0, xw - whx - 0.02); sx1 = Math.max(sx1, xw + whx + 0.02); }   // T78a: the stretch where that side is near its widest, and along all its wheels (they stay shielded),
@@ -5237,7 +5265,7 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     // SCAVENGER: the hopper cracks open: all the junk in it pours out behind it in one pile (a rough patch for everyone; its own lost
     // cargo can't be sucked up again), and it starts collecting from zero. A shard of the hopper glass lies with it.
     Scavenger: { weapon: 'scav', label: 'Hopper', pool: 45, warn: 0.6,
-      feed: (R, q, h) => h.inner ? 0 : q.kind === 'chassis' ? (h.top ? 1.3 : h.blp && h.blp[0] < -0.2 * R.hl ? 1 : 0.5) : q.kind === 'armour' ? 0.4 : 0,
+      feed: (R, q, h) => h.inner ? 0 : q.kind === 'chassis' || q.ext ? (h.top ? 1.3 : h.blp && h.blp[0] < -0.2 * R.hl ? 1 : 0.5) : q.kind === 'armour' ? 0.4 : 0,   // (T78b: its hopper arm counts as the chassis there)
       bend(S, R) { const p = R.body.getPosition(); callout(S, 'CRACK!', p.x, p.y, false); say(S, `${R.name}: the hopper glass cracks`, R.id); R.foCrack = 1; },
       pop(S, R, h, floor) {
         const b = R.body, out = [], n0 = R.hopper.length;
@@ -5305,7 +5333,7 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     // POGO: the round casing over the spring bursts in two halves; the gold spring uncoils across the floor. Pogo can't jump any
     // more (it drives in and shoves with its skid plate). Anyone who drives into the spring on the floor gets bounced (mildly).
     Pogo: { weapon: 'pogo', label: 'Casing', pool: 70, warn: 0.6, bounce: 38, bounceAir: 0.3, bounceCd: 1.2, hop: { T: 0.45, P: 1300, Emax: 1000, range: 1.6, near: 0.9, cool: 1.1, wave: 0.6, dmgK: 0.4 }, // (T71c: the stub of spring left on the mount: short weak hops)
-      feed: (R, q, h) => h.inner ? (q === R.leg ? 0.8 : 0) : h.top ? 1.3 : q.kind === 'chassis' ? 0.6 : q.kind === 'armour' ? 0.3 : 0,
+      feed: (R, q, h) => h.inner ? (q === R.leg ? 0.8 : 0) : h.top ? 1.3 : q.kind === 'chassis' || q.ext ? 0.6 : q.kind === 'armour' ? 0.3 : 0,   // (T78b: its feet count as the chassis)
       bend(S, R) { const p = R.body.getPosition(); callout(S, 'CASING CRACKS!', p.x, p.y, false); say(S, `${R.name}: the spring casing cracks`, R.id); R.foCrack = 1; },
       pop(S, R, h, floor) {
         const out = [], b = R.body, r = Math.min(R.hw, R.hl) * 0.8;
@@ -5351,7 +5379,7 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     // LODESTONE: the copper coil unwinds: a thin bare magnet core is left, it pulls half as hard. The loose wire on the floor tangles
     // the tracks or wheels of whoever drives into it (its own too) for a moment.
     Lodestone: { weapon: 'lodestone', label: 'Coil', pool: 55, warn: 0.6, pull: 0.5, tie: 1.2, cd: 2.5,
-      feed: (R, q, h) => h.inner ? (q === R.coil ? 1 : 0) : h.top ? 1 : q.kind === 'chassis' ? (h.blp && h.blp[0] > 0 ? 0.7 : 0.3) : q === R.tool ? 0.3 : 0,
+      feed: (R, q, h) => h.inner ? (q === R.coil ? 1 : 0) : h.top ? 1 : q.kind === 'chassis' || q.ext ? (h.blp && h.blp[0] > 0 ? 0.7 : 0.3) : q === R.tool ? 0.3 : 0,   // (T78b: its poles count as the chassis there)
       bend(S, R) { const p = R.body.getPosition(); callout(S, 'COIL SPARKS!', p.x, p.y, false); say(S, `${R.name}: its magnet coil starts to unwind`, R.id); R.foCrack = 1; },
       pop(S, R, h, floor) {
         let pc = null;
@@ -5772,7 +5800,7 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     // Orbiter becomes a full-time top: always spinning, a little slower, on short tethers. The cap lies on the floor; the bare hub shows the
     // broken lock teeth and a sparking slip ring.
     Orbiter: { weapon: 'orbiter', label: 'Rotor lock', pool: 60, warn: 0.6, ext: 0.3, spinK: 0.45, torqueK: 0.6,
-      feed: (R, q, h) => h.inner ? (q === R.wmotor ? 0.8 : 0) : h.top ? 1.3 : R.discs && R.discs.includes(q) ? 0.35 : q.kind === 'chassis' ? 0.25 : 0,
+      feed: (R, q, h) => h.inner ? (q === R.wmotor ? 0.8 : 0) : h.top ? 1.3 : R.discs && R.discs.includes(q) ? 0.35 : q.kind === 'chassis' || q.ext ? 0.25 : 0,   // (T78b: its rim lobes count as the chassis)
       dealt: (R, d, cause) => cause === 'orbdisc' ? 0.08 : 0, // every bite jars the rotor on its lock
       bend(S, R) { R.foCrack = 1; const p = R.body.getPosition(); callout(S, 'LOCK SLIPS!', p.x, p.y, false); say(S, `${R.name}: the lock pin in its rotor is slipping`, R.id); },
       pop(S, R, h, floor) {
@@ -5788,7 +5816,7 @@ details > summary { cursor: pointer; font: 600 11px var(--f-mono); letter-spacin
     // seconds; they burn whoever drives through; Rotisserie itself is built for fire). It still grabs robots, and now it backs up, dragging them through its own fire.
     // The tanks lie on the floor.
     Rotisserie: { weapon: 'roaster', label: 'Fuel tanks', pool: 90, warn: 0.6, every: 0.3, r: 0.3, life: 6, burn: 18, heat: 10, back: 0.85, max: 20,
-      feed: (R, q, h) => h.inner ? (q === R.nozzle ? 0.4 : 0) : h.top ? 1.2 : q.kind === 'chassis' ? (h.blp && h.blp[0] < -0.25 * R.hl ? 1 : 0.25) : q.kind === 'armour' && /^Rear/.test(q.label) ? 0.8 : 0,
+      feed: (R, q, h) => h.inner ? (q === R.nozzle ? 0.4 : 0) : h.top ? 1.2 : q.kind === 'chassis' || q.ext ? (h.blp && h.blp[0] < -0.25 * R.hl ? 1 : 0.25) : q.kind === 'armour' && /^Rear/.test(q.label) ? 0.8 : 0,   // (T78b: its horns and heels count as the chassis there)
       bend(S, R) { R.foTilt = 1; const p = R.body.getWorldPoint(V(-0.55 * R.hl, 0)); callout(S, 'TANK STRAP SNAPS!', p.x, p.y, false); say(S, `${R.name}: a strap on its fuel tanks snaps`, R.id); },
       pop(S, R, h, floor) {
         let pc = null;
