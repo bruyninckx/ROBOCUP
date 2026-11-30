@@ -5,10 +5,6 @@ each list. A task is done when it is on `main` (commit and files stamp in the Do
 
 ## Waiting for Kev
 
-- **K73. After next gen went in (30 Nov):** (a) start the body shapes for the other 25 robots? (b) run the balance
-  re-measure on his PC when the tool is ready? (c) re-record the three rules-page clips with next gen on (they show
-  no pieces flying off, and Vertigo's old square body)?
-
 - **Next-gen arena for Kev (30 Nov).** His words: "give me an arena with latest changes for me to easily check and
   highlight some fights to watch". One page that runs real next-gen fights in the browser (nextgen `612be8a`, files
   9c7c8261): ten picked fights with jump-to-the-moment buttons, and "pick your own":
@@ -278,6 +274,17 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
   then removes the `.wt` folders.
 
 ## In progress
+
+- **T78. New body shapes for the other 25 robots (30 Nov, workers running one after the other).** Kev: "start new body
+  shape for 25, don't change rules page, remeasure balance yes". T78a: Forklift, Mincer, Popcorn, Scythe, Wrecker,
+  Blacksmith, Corkscrew, Mauler, Gyro, Pincher, Whaler, Yoyo, Gaucho. T78b: Grandmaster, Hydra, Scavenger, Slingshot,
+  Tarantula, Jukebox, Lodestone, Orbiter, Pogo, Railgun, Rotisserie, Trebuchet. Start from the proposal in
+  `docs/robocus-body-shapes.md`, but with more variety than nine round ones. Same rules as T75: real in the fight,
+  same weight and weapon, a soft spot each, no robot moves more than about 8 points. The rules page stays as it is.
+- **T79. Balance re-measure with next gen on, as a run for Kev's PC (30 Nov, worker preparing the tool).** A
+  double-click `tools\\*.cmd` like the combo hunt that fights the whole matchup table again with parts that fly off,
+  damage levels and the new shapes, and writes the files the bookie's formula odds and the power map read. Kev runs it
+  AFTER T78 is in (shapes change the fights), sends the result, and it is applied like the combo hunt.
 
 ## Done
 
