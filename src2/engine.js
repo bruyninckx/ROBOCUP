@@ -110,7 +110,29 @@
     Snapjaw: { shape: 'L', soft: [-0.65, -0.6], hull: (hl, hw) => ({ main: rectP(-0.3 * hl, hl, -hw, hw), ext: [{ label: 'Hook arm', v: rectP(-hl, -0.3 * hl, -hw, -0.15 * hw) }] }) },   // jaws on a full-width front; one arm runs back along the left side
     Buzzkill: { shape: 'T', soft: [-1, 0], extHp: 0.5, hull: (hl, hw) => ({ main: rectP(0, hl, -1.1 * hw, 1.1 * hw), ext: [{ label: 'Tail', v: rectP(-hl - 0.06, 0, -0.5 * hw, 0.5 * hw) }] }) },   // a wide crossbar under the bar, a thin tail behind (tuned: tail 0.76 -> 1.0 of the hull's half width, its hit points 0.32 -> 0.5 of the chassis's)
     Angler: { shape: 'fork', soft: [-0.7, 0.7], hull: (hl, hw) => ({ main: rectP(-0.15 * hl, hl, -hw, hw), ext: [{ label: 'Prong (left)', v: rectP(-hl - 0.06, -0.15 * hl, -hw, -0.42 * hw) }, { label: 'Prong (right)', v: rectP(-hl - 0.06, -0.15 * hl, 0.42 * hw, hw) }], noRear: true }) },   // a U open at the back: it trawls robots behind it
+    /* T78a (30 Nov, Kev: "start new body shape for 25"): thirteen more, batch A. exact: wheels, tracks and plates follow the outline where it
+     * really is (the width at that x, not the widest point), plates cover the stretch where that side is at least plateK of its widest, the
+     * front and rear plates are as wide as the hull is there, and the top plate is the chassis outline shrunk. (The eight above keep their own
+     * rules, so their fights do not change.) */
+    Forklift: { shape: 'stepped', exact: true, soft: [-0.8, 0.6], extHp: 0.45, hull: (hl, hw) => ({ main: rectP(-0.3 * hl, hl, -1.06 * hw, 1.06 * hw), ext: [{ label: 'Rear deck', v: rectP(-hl - 0.04, -0.3 * hl, -0.85 * hw, 0.85 * hw) }] }) },   // a broad fork deck, the counterweight on a narrower step behind it; the rear wheels sit in the steps
+    Mincer: { shape: 'U (open at the front)', exact: true, soft: [0.8, -0.72], extHp: 0.4, hull: (hl, hw) => ({ main: rectP(-hl, 0.3 * hl, -hw, hw), ext: [{ label: 'Prong (left)', v: rectP(0.3 * hl, hl, -hw, -0.45 * hw) }, { label: 'Prong (right)', v: rectP(0.3 * hl, hl, 0.45 * hw, hw) }] }) },   // a grinder on the tip of each prong: robots get pulled into the gap and ground from both sides
+    Popcorn: { shape: 'hexagon', exact: true, plateK: 0.8, soft: [0, -1.08], hull: (hl, hw) => ({ main: [[-hl, -0.65 * hw], [0.02 * hl, -1.08 * hw], [hl, -0.65 * hw], [hl, 0.65 * hw], [0.02 * hl, 1.08 * hw], [-hl, 0.65 * hw]], ext: [] }) },   // a flat front for the flipper, flanks angled back from a point in the middle: side hits glance off
+    Scythe: { shape: 'asymmetric', exact: true, soft: [0.7, -0.55], hull: (hl, hw) => ({ main: [[-hl, -hw], [0.28 * hl, -hw], [hl, -0.12 * hw], [hl, 1.06 * hw], [-0.72 * hl, 1.06 * hw], [-hl, 0.72 * hw]], ext: [] }) },   // one strong shoulder (right), the left front corner cut away: the blade folds into the cut and sweeps out of it
+    Wrecker: { shape: 'cross', exact: true, soft: [0, -0.9], extHp: 0.4, hull: (hl, hw) => ({ main: rectP(-hl, hl, -0.55 * hw, 0.55 * hw), ext: [{ label: 'Left arm', v: rectP(-0.42 * hl, 0.42 * hl, -1.14 * hw, -0.55 * hw) }, { label: 'Right arm', v: rectP(-0.42 * hl, 0.42 * hl, 0.55 * hw, 1.14 * hw) }] }) },   // a plus: a long spine and two short side arms; the wheels sit in the four corners, the flail swings over it all
+    Blacksmith: { shape: 'anvil (trapezoid)', exact: true, soft: [-1, 0.55], hull: (hl, hw) => ({ main: [[-hl, -0.62 * hw], [0.5 * hl, -1.08 * hw], [hl, -1.08 * hw], [hl, 1.08 * hw], [0.5 * hl, 1.08 * hw], [-hl, 0.62 * hw]], ext: [] }) },   // a broad anvil face at the front for the tongs, tapering back to the forge: the face overhangs the tracks
+    Corkscrew: { shape: 'bullet (long, tapered tail)', exact: true, kl: 1.12, kw: 0.88, soft: [-1, 0.3], hull: (hl, hw) => ({ main: [[-0.4 * hl, -hw], [hl, -hw], [hl, hw], [-0.4 * hl, hw], [-hl, 0.38 * hw], [-hl, -0.38 * hw]], ext: [] }) },   // a long ram body behind the drill, its tail drawn in to a short flat end
+    Mauler: { shape: 'diamond', exact: true, kl: 1.15, kw: 1.02, plateK: 0.75, soft: [-1, 0], hull: (hl, hw) => ({ main: [[-hl, 0], [-0.3 * hl, -hw], [0.3 * hl, -hw], [hl, 0], [0.3 * hl, hw], [-0.3 * hl, hw]], ext: [] }) },   // pointed at both ends between its tracks: rams glance off the points, the flail spins over it
+    Gyro: { shape: 'round (inside the shell)', exact: true, soft: [-1, 0], hull: () => { const r0 = 0.386, v = []; for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * TAU - Math.PI; v.push([Math.cos(a) * r0, Math.sin(a) * r0]); } return { main: v, ext: [] }; } },   // its body under the shell is round now too (the shell is the same size): seen when the shell flies off
+    Pincher: { shape: 'H', exact: true, soft: [-0.8, 0.75], extHp: 0.4, hull: (hl, hw) => ({ main: rectP(-0.4 * hl, 0.62 * hl, -hw, hw), ext: [{ label: 'Left horn', v: rectP(0.62 * hl, hl, -hw, -0.5 * hw) }, { label: 'Right horn', v: rectP(0.62 * hl, hl, 0.5 * hw, hw) }, { label: 'Left heel', v: rectP(-hl, -0.4 * hl, -hw, -0.5 * hw) }, { label: 'Right heel', v: rectP(-hl, -0.4 * hl, 0.5 * hw, hw) }] }) },   // two rails and a bridge: the arms on the horn tips clap robots into the notch in front
+    Whaler: { shape: 'boat (pointed bow)', exact: true, kl: 1.12, kw: 0.88, soft: [-0.85, -0.75], hull: (hl, hw) => ({ main: [[-hl, -0.8 * hw], [0.4 * hl, -hw], [hl, -0.18 * hw], [hl, 0.18 * hw], [0.4 * hl, hw], [-hl, 0.8 * hw]], ext: [] }) },   // a boat: a pointed bow with the harpoon in it, a flat stern
+    Yoyo: { shape: 'drum (short, wide, round)', exact: true, kl: 0.88, kw: 1.14, plateK: 0.8, soft: [0, -1], hull: (hl, hw) => { const v = []; for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * TAU - Math.PI; v.push([Math.cos(a) * hl / Math.cos(Math.PI / 8), Math.sin(a) * hw / Math.cos(Math.PI / 8)]); } return { main: v, ext: [] }; } },   // a short wide drum, like the yo-yo it throws
+    Gaucho: { shape: 'arrow (rear wings)', exact: true, soft: [-0.6, 0.85], extHp: 0.4, hull: (hl, hw) => ({ main: [[-hl, -0.56 * hw], [0.6 * hl, -0.56 * hw], [hl, -0.3 * hw], [hl, 0.3 * hw], [0.6 * hl, 0.56 * hw], [-hl, 0.56 * hw]], ext: [{ label: 'Left wing', v: rectP(-hl, -0.12 * hl, -1.16 * hw, -0.56 * hw) }, { label: 'Right wing', v: rectP(-hl, -0.12 * hl, 0.56 * hw, 1.16 * hw) }] }) },   // a slim body with the nose saw on its point and two wings at the back, the rear wheels on the wing tips
   };
+  // T78a: the width of a convex polygon at x ([ymin, ymax]; x clamped into its length)
+  function spanAt(P, x) { const xs = P.map(q => q[0]); x = clamp(x, Math.min(...xs), Math.max(...xs)); let a = 1e9, b = -1e9;
+    for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], lo = Math.min(p[0], q[0]), hi = Math.max(p[0], q[0]); if (x < lo - 1e-9 || x > hi + 1e-9) continue;
+      const y = hi - lo < 1e-9 ? null : p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]); for (const yy of y == null ? [p[1], q[1]] : [y]) { a = Math.min(a, yy); b = Math.max(b, yy); } }
+    return [a, b]; }
   const NG_EXT_HP = 0.32;   // an extra hull piece's hit points, as a share of the chassis's
   function hullVerts(shape, hl, hw) {
     if (shape === 'chamfer') { const c = hw * 0.38; return [[-hl, -hw + c], [-hl + c, -hw], [hl - c, -hw], [hl, -hw + c], [hl, hw - c], [hl - c, hw], [-hl + c, hw], [-hl, hw - c]]; }
@@ -511,7 +533,9 @@
     if (NB && NB.hullShape) spec.shape = NB.hullShape;
     const C = CHASSIS[spec.chassis], hl = C.hl * (NB && NB.kl || 1), hw = C.hw * (NB && NB.kw || 1), W = WEAPONS[spec.weapon], a = spec.armour;
     const HB = NB && NB.hull ? NB.hull(hl, hw) : null, HP = HB ? [HB.main].concat(HB.ext.map(e => e.v)) : null;
-    const hwAt = (x, side) => { if (!HP) return hw; let m = -1e9; for (const P of HP) { const xs = P.map(q => q[0]); if (x < Math.min(...xs) - 0.02 || x > Math.max(...xs) + 0.02) continue; for (const q of P) m = Math.max(m, side * q[1]); } return m > -1e9 ? m : hw; };
+    const EX = !!(NB && NB.exact && HP), xsAll = HP ? HP.flatMap(P => P.map(q => q[0])) : [], hxMin = HP ? Math.min(...xsAll) : -hl, hxMax = HP ? Math.max(...xsAll) : hl;   // T78a: exact outlines
+    const wAt = (x, side) => { let m = -1e9; for (const P of HP) { const xs = P.map(q => q[0]); if (x < Math.min(...xs) - 0.02 || x > Math.max(...xs) + 0.02) continue; const [a, b] = spanAt(P, x); m = Math.max(m, side < 0 ? -a : b); } return m > -1e9 ? m : hw; };
+    const hwAt = (x, side) => { if (!HP) return hw; if (EX) return wAt(x, side); let m = -1e9; for (const P of HP) { const xs = P.map(q => q[0]); if (x < Math.min(...xs) - 0.02 || x > Math.max(...xs) + 0.02) continue; for (const q of P) m = Math.max(m, side * q[1]); } return m > -1e9 ? m : hw; };
     const body = S.world.createBody({ type: 'dynamic', position: V(x, y), angle: ang, linearDamping: 0.12, angularDamping: 0.5 });
     const group = -(id + 1);
     const R = {
@@ -566,20 +590,24 @@
       // plates follow the hull: bevelled ends on chamfered and round hulls, a swept-back front on the wedge
       let sx0 = -hl, sx1 = hl, sw = hw;   // T75: on a hull of several pieces the plate covers the stretch where that side is widest
       if (HP) { sw = Math.max(...HP.map(P => Math.max(...P.map(q => side * q[1])))); sx0 = 1e9; sx1 = -1e9; for (const P of HP) if (Math.max(...P.map(q => side * q[1])) > sw - 1e-6) { for (const q of P) { sx0 = Math.min(sx0, q[0]); sx1 = Math.max(sx1, q[0]); } } }
+      if (EX) { sx0 = 1e9; sx1 = -1e9; const k = NB.plateK || 0.85; for (let j = 0; j <= 40; j++) { const x = hxMin + (hxMax - hxMin) * j / 40; if (wAt(x, side) >= k * sw - 1e-6) { sx0 = Math.min(sx0, x); sx1 = Math.max(sx1, x); } } sx0 -= 0.03 * hl; sx1 += 0.03 * hl;   // T78a: the stretch where that side is near its widest,
+        let yy = sw + 0.03; for (const xw of wx) if (xw + whx > sx0 && xw - whx < sx1) yy = Math.max(yy, hwAt(xw, side) + 0.075 + why + 0.015); sw = yy - 0.15; }   // close outside the wheels or tracks that are there
       const t = plate(a.side), yi = side * (sw + 0.15), yo = side * (sw + 0.15 + t), xa = HP ? sx0 + 0.03 * hl : -hl * 0.97, xb = HP ? sx1 - 0.03 * hl : hl * 0.97, sh = spec.shape;   // (without a new shape: exactly as before)
-      const eB = sh === 'chamfer' ? hw * 0.35 : sh === 'round' ? hw * 0.6 : 0, eF = sh === 'wedge' ? hl * 0.75 : eB;
+      let eB = sh === 'chamfer' ? hw * 0.35 : sh === 'round' ? hw * 0.6 : 0, eF = sh === 'wedge' ? hl * 0.75 : eB; if (EX) { eB = Math.min(eB, 0.3 * (xb - xa)); eF = Math.min(eF, 0.3 * (xb - xa)); }   // (T78a: a short plate keeps its bevels short)
       const pv = [[xa, yi], [xb, yi], [xb - eF, yo], [xa + eB, yo]]; if (side > 0) pv.reverse();
       addPart('armour', (side < 0 ? 'Left' : 'Right') + ' armour', 'armour', pv, Object.assign({ mass: 3.5 * a.side * BB.massK }, amat(a.side)));
     }
-    const bev = spec.shape === 'chamfer' ? hw * 0.3 : spec.shape === 'round' ? hw * 0.55 : 0;
+    let bev = spec.shape === 'chamfer' ? hw * 0.3 : spec.shape === 'round' ? hw * 0.55 : 0;
     if (a.rear > 0 && !(HB && HB.noRear)) { const t = plate(a.rear), W2 = hw + 0.15;
       let rx = -hl, ry0 = -W2, ry1 = W2; if (HP) { rx = Math.min(...HP.map(P => Math.min(...P.map(q => q[0])))); const at = HP.filter(P => Math.min(...P.map(q => q[0])) < rx + 1e-6); ry0 = Math.min(...at.map(P => Math.min(...P.map(q => q[1])))) - 0.04; ry1 = Math.max(...at.map(P => Math.max(...P.map(q => q[1])))) + 0.04; }   // T75: across the hull's back end
+      if (EX) { const x = rx + 0.04 * hl, w0 = Math.max(0.3 * hw, wAt(x, -1)), w1 = Math.max(0.3 * hw, wAt(x, 1)); ry0 = -w0 - 0.04; ry1 = w1 + 0.04; bev = Math.min(bev, 0.25 * (ry1 - ry0)); }   // T78a: as wide as the back end is
       addPart('armour', 'Rear armour', 'armour', [[rx, ry0], [rx, ry1], [rx - t, ry1 - bev], [rx - t, ry0 + bev]].reverse(), Object.assign({ mass: 2.5 * a.rear * BB.massK }, amat(a.rear))); }
-    if (a.front > 0) { const t = plate(a.front), W2 = spec.shape === 'wedge' ? hw * 0.5 : hw + 0.15; addPart('armour', 'Front armour', 'armour', [[hl, -W2], [hl + t, -W2 + bev], [hl + t, W2 - bev], [hl, W2]], Object.assign({ mass: 2.5 * a.front * BB.massK }, amat(a.front))); }
+    if (a.front > 0) { const t = plate(a.front); let W2 = spec.shape === 'wedge' ? hw * 0.5 : hw + 0.15, fx = hl; if (EX) { fx = hxMax; const x = fx - 0.04 * hl, ww = Math.max(wAt(x, -1), wAt(x, 1)); W2 = Math.max(0.3 * hw, ww) + (ww > 0.95 * hw ? 0.15 : 0.04); bev = Math.min(bev, 0.25 * W2); }   // T78a: as wide as the nose is
+      addPart('armour', 'Front armour', 'armour', [[fx, -W2], [fx + t, -W2 + bev], [fx + t, W2 - bev], [fx, W2]], Object.assign({ mass: 2.5 * a.front * BB.massK }, amat(a.front))); }
     R.topArmour = a.top; R.bumper = BK;
     // top plate (lid) over the electronics: rattles loose under hits; when it flies off the processor chip is exposed
     { let lv = hullVerts(spec.shape, hl * 0.72, hw * 0.78).map(q => [q[0] - 0.05 * hl, q[1]]);
-      if (HB) { const xs = HB.main.map(q => q[0]), ys = HB.main.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2; lv = rect(cx - 0.03 * hl, cy, (Math.max(...xs) - Math.min(...xs)) / 2 * 0.72, (Math.max(...ys) - Math.min(...ys)) / 2 * 0.78); }   /* T75: the top plate sits on the chassis piece */ R.lid = { key: 'lid', label: 'Top plate', kind: 'lid', verts: lv, home: lv.map(q => q.slice()), outline: subdivide(lv), dents: [], scratches: [], body, robot: R, attached: true, hp: 18 + 26 * a.top, maxHp: 18 + 26 * a.top, heat: 0, state: '' }; }
+      if (HB) { const xs = HB.main.map(q => q[0]), ys = HB.main.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2; lv = EX ? HB.main.map(q => [cx - 0.03 * hl + (q[0] - cx) * 0.72, cy + (q[1] - cy) * 0.78]) : rect(cx - 0.03 * hl, cy, (Math.max(...xs) - Math.min(...xs)) / 2 * 0.72, (Math.max(...ys) - Math.min(...ys)) / 2 * 0.78); }   /* T75: the top plate sits on the chassis piece */ R.lid = { key: 'lid', label: 'Top plate', kind: 'lid', verts: lv, home: lv.map(q => q.slice()), outline: subdivide(lv), dents: [], scratches: [], body, robot: R, attached: true, hp: 18 + 26 * a.top, maxHp: 18 + 26 * a.top, heat: 0, state: '' }; }
     for (const q of parts) if (q.kind === 'armour') q.bumper = BK;
     // weapon
     const w = spec.weapon;
@@ -5076,7 +5104,7 @@
     // whatever it touches (its own robot too), then it lies there. Left: the bare spindle, its drive gear and the torn belt. The other
     // grinder gets all the motor (1.2x spin), and Mincer comes in crabwise, the good grinder first; no more pinching between two saws.
     Mincer: { weapon: 'twinsaw', label: 'Grinder disc', pool: 110, warn: 0.6, spinK: 1.2, bite: 9, crab: 1.1,
-      feed: (R, q, h) => h.inner ? 0 : q.key === 'twinsaw' ? 1 : q.kind === 'chassis' && h.blp && h.blp[0] > 0.4 * R.hl ? 0.3 : h.top ? 0.2 : 0,
+      feed: (R, q, h) => h.inner ? 0 : q.key === 'twinsaw' ? 1 : (q.kind === 'chassis' || q.ext) && h.blp && h.blp[0] > 0.4 * R.hl ? 0.3 : h.top ? 0.2 : 0,
       dealt: (R, d, cause) => cause === 'twinsaw' ? 0.12 : 0, // grinding wears the disc on its spindle
       watch: R => { const t = R.twins.filter(q => q.attached); return t.length === 2 ? t.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] : null; },
       bend(S, R) { const q = R.twins.filter(x => x.attached).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; if (!q) return; q.foWob = 1; const p = q.body.getPosition(); callout(S, 'DISC WOBBLES!', p.x, p.y, false); say(S, `${R.name}: a grinder disc wobbles on its spindle`, R.id); },
@@ -5319,7 +5347,7 @@
     // a robot together any more, so they slap one after the other (left, right, left: SLAP!), batting it between them, instead of clamping
     // and dragging it. Half of the broken gear lies on the floor.
     Pincher: { weapon: 'clapper', label: 'Timing gear', pool: 150, warn: 0.6, slap: 4, slapT: 0.22, slapCd: 0.45, bat: 55,
-      feed: (R, q, h) => h.inner ? (q === R.wmotor ? 0.8 : 0) : R.claps && R.claps.includes(q) ? 0.6 : q.kind === 'chassis' ? (h.blp && h.blp[0] > 0.4 * R.hl ? 0.8 : h.top ? 0.6 : 0.1) : 0,
+      feed: (R, q, h) => h.inner ? (q === R.wmotor ? 0.8 : 0) : R.claps && R.claps.includes(q) ? 0.6 : q.kind === 'chassis' || q.ext ? (h.blp && h.blp[0] > 0.4 * R.hl ? 0.8 : h.top ? 0.6 : 0.1) : 0,
       dealt: (R, d, cause) => cause === 'clapper' ? 0.25 : 0, // squeezing strains the gears
       bend(S, R) { R.foCrack = 1; const p = R.body.getWorldPoint(V(R.hl - 0.1, 0)); callout(S, 'GEARS GRIND!', p.x, p.y, false); say(S, `${R.name}: the timing gears on its nose are slipping`, R.id); },
       pop(S, R, h, floor) {
@@ -5355,7 +5383,7 @@
     // off its nose, slower and only at short range, so it has to face the robot from close in (no more circling at range and leading its
     // throws). The nose saw still goes in once a robot is tied up. The turret lies on the floor.
     Gaucho: { weapon: 'bola', label: 'Launcher turret', pool: 55, warn: 0.6, reach: 3.2, vK: 0.75,
-      feed: (R, q, h) => h.inner ? (q === R.launcher ? 1 : 0) : h.top ? 1.3 : q.kind === 'chassis' ? (h.blp && Math.abs(h.blp[0] + 0.1 * R.hl) < 0.35 * R.hl ? 0.6 : 0.2) : 0,
+      feed: (R, q, h) => h.inner ? (q === R.launcher ? 1 : 0) : h.top ? 1.3 : q.kind === 'chassis' || q.ext ? (h.blp && Math.abs(h.blp[0] + 0.1 * R.hl) < 0.35 * R.hl ? 0.6 : 0.2) : 0,
       bend(S, R) { R.foTilt = 1; const p = R.body.getWorldPoint(V(R.launcher.lp[0], R.launcher.lp[1])); callout(S, 'TURRET JAMS!', p.x, p.y, false); say(S, `${R.name}: its bola turret is knocked off true`, R.id); },
       pop(S, R, h, floor) {
         let pc = null;
