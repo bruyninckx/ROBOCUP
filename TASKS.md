@@ -281,6 +281,14 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
   Tarantula, Jukebox, Lodestone, Orbiter, Pogo, Railgun, Rotisserie, Trebuchet. Start from the proposal in
   `docs/robocus-body-shapes.md`, but with more variety than nine round ones. Same rules as T75: real in the fight,
   same weight and weapon, a soft spot each, no robot moves more than about 8 points. The rules page stays as it is.
+  T78a DONE and in the game (BUILD 2.1 2026-11-30d, files stamp 9bf434d7): Forklift stepped, Mincer U open at the
+  front, Popcorn hexagon, Scythe asymmetric, Wrecker cross, Blacksmith anvil, Corkscrew bullet, Mauler diamond, Gyro
+  round inside its shell, Pincher H, Whaler boat, Yoyo drum, Gaucho arrow with rear wings. Win change per robot (256
+  fights each way): -3.1 to +7.4, all inside 8 (Blacksmith +7.4, Pincher +5.5, Mincer +4.3; first run had Gaucho -18.8
+  and Pincher +10.2: tuned by shape only). Rest of the field: Tarantula -5.5 (watch in the re-measure). My checks:
+  fingerprint 470f6923, sync 89a95280, game-sim 2/2, mp-test OK desyncs 0 x3. T78b running. Questions for Kev: Gyro
+  looks the same with its shell on: fine? side plates along all wheels hide some of the outline (Popcorn, Wrecker):
+  fine? Blacksmith +7.4: leave or trim?
 ## Done
 
 - **T79. Balance re-measure tool for Kev's PC** (30 Nov; merged, tools only, files stamp unchanged 783275c5).
