@@ -5,6 +5,12 @@ each list. A task is done when it is on `main` (commit and files stamp in the Do
 
 ## Waiting for Kev
 
+- **K72. Damage levels and body shapes (next gen, 30 Nov):** (a) go on with shapes for the other 25 robots (proposal
+  in `docs/robocus-body-shapes.md`), or change any of the eight first? (b) "torn open" shows in about 6 fights of 10:
+  more often? (c) a robot's scratches are in the same places every fight: keep, or different every fight? (d) the
+  L's arm, T's tail and fork's prongs come off in a quarter to a third of fights and stay lost until repaired:
+  tougher? (e) is the wreck (soot, embers, flames) too much or not enough?
+
 - **K71. Next-gen game with lost pieces (28 Nov):** (a) Buzzkill's lopsided bar loses almost nothing (29 of 30 wins):
   shake and drift harder, or fine? (b) all spinner pictures now show the bar across the nose: keep? (c) repairing a
   lost piece costs 2 repair actions like a broken zone, also for pieces that barely matter (Railgun's clamp): cheaper?
@@ -257,20 +263,20 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## In progress
 
-- **T74. Damage you can read at a glance: four visual levels (30 Nov, worker running, `nextgen` only).** Kev's words:
-  "for the damage model, can you think of a level-type visual destruction system, where robots get damaged
-  progressivly visually obvious". Concept sheet sent to Kev (source `tools/flyoff-page/concepts/`). Goal: every robot
-  is drawn in clear steps as it takes damage, per zone (drive, weapon, body), driven by the health and wear the engine
-  already has: level 0 new, 1 scuffed (scratches, paint off), 2 dented (crumpled corners, open seams, sparks), 3 torn
-  open (a panel on the floor, insides showing, smoke, a track off), wreck when counted out. Level 3 is where the
-  robot's own breakaway piece comes off (one system with T67-T73). Drawing first: no change to who wins unless said.
-- **T75. Different body shapes, first eight robots (30 Nov, after T74, same worker, `nextgen` only).** Kev's words:
-  "perhaps also try to change the current robots slightly by changing their shapes, some L shape, some rectangular,
-  narrow, wide etc etc, to have more differentation". Goal: a try on eight robots, one per shape (square stays, wide,
-  narrow, L, wedge, T, fork, round): the shape is real in the fight (collision outline, weight spread, tracks), drawn
-  to match, each with its own soft spot. Numbers before/after per robot. The other 25 wait for Kev's look.
-
 ## Done
+
+- **T74 + T75. Visual damage levels for all 33 robots; body shapes for eight robots** (30 Nov; NEXT GEN ONLY: branch
+  `nextgen` at `612be8a`, files stamp there 9c7c8261, BUILD "nextgen 2026-11-30b"; not on `main`). T74: each zone
+  (drive, weapon, body) is drawn new / scuffed / dented / torn open, wreck when counted out; the card tags say it
+  ("WEAPON · DENTED · 42%"); drawing only (120 fights bit-identical). 330 fights: time at each level new 15%, scuffed
+  32%, dented 44%, torn open 8%; torn open seen in 61% of fights; +0.3 ms a frame. T75: Thumper square (reference),
+  Bricklayer wide, Hornet narrow, Vertigo wedge, Thwacker round, Snapjaw L (hook arm), Buzzkill T (tail), Angler fork
+  (two prongs); same weight and weapon; arm / tail / prongs are real soft spots that tear off in 24-36% of fights and
+  stay lost until the Body zone is repaired. Win-rate change per robot (256 fights each way): between -4.7 and +0.4,
+  all within their range (Buzzkill's first T was -8.2: tail widened and toughened, now -2.7). My checks on nextgen:
+  fingerprint 470f6923 (engine default off), game-sim 2/2, mp-test OK desyncs 0 x3. Docs on nextgen and in the
+  project: `docs/robocus-damage-levels.md`, `docs/robocus-body-shapes.md` (with a shape proposal for the other 25).
+  NEXT, after Kev's look: shapes for the other 25, then a balance re-measure on his PC.
 
 - **T72 + T73. Buzzkill's lopsided bar; lost pieces in the next-gen GAME (card and garage)** (28 Nov; NEXT GEN ONLY:
   branch `nextgen` at `eef6db5`, files stamp there 5cdc4673, BUILD "tabletop 2.0.1 nextgen 2026-11-28a"; not on
