@@ -282,6 +282,23 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## In progress
 
+- **FRIDAY PLAN (2 Dec). Kev: "OK JUST GO AHEAD FINISH UP FOR THE GAME FRIDAY DO YHOUR BEST".** The friends' game is
+  Friday 4 Dec. The orchestrator decides the open points with the safest choice and says which. Order: T83 and T84
+  now (in parallel, different files), then T85 (the readiness sweep on the final build) on Thursday, then a FREEZE:
+  nothing is pushed to `main` after the sweep passes, and nothing at all on Friday.
+- **T83. Last balance and odds work (2 Dec, worker running).** Yoyo is the one robot out of order (L2: 39% vs the
+  field, 36% vs its own level): lift it with next-gen-only levers to about 45-50% vs the field; re-measure what a lost
+  piece costs (PIECE_WINS) for the reshaped and tuned robots; make the combo hunt fight with fly-off on; refresh the
+  matchup table for Yoyo's pairs here (slice + `--merge`). Decided for Kev: Gyro vs Angler / Whaler stays a hard
+  counter; Blacksmith +7.4 stays; Gyro's shell look stays.
+- **T84. Two playtest pains in the game page (2 Dec, worker running).** (1) The host's fighter pick timed out at 30 s
+  in three of Kev's games and wiped a half-made pick: 60 s, and a timeout keeps what was already picked. (2) At
+  1280 x 720 long questions in the yellow note are cut under its buttons (K63a): the whole question must be readable.
+- **T85. Ready for Friday: the full sweep on the final build (Thursday, after T83 and T84).** Everything T64 ran,
+  again, on next gen: 40 AI games, online bot games with drops and rejoins, every single-situation script, layout at
+  1280 x 720 and 1920 x 1080, click games, the two-PC tool on one box; fix what breaks (tests or game), update
+  `docs/robocus-playtest-ready.md`, the friends' note and the two-PC checklist; GO / NOT YET.
+
 ## Done
 
 - **T82. Second balance re-measure applied** (2 Dec; Kev ran `tools\\rebalance.cmd` again after the tune: 354,816
