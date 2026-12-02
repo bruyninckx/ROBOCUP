@@ -231,8 +231,8 @@ his friends found the game slow, "too much waiting").
 | 👑 Spare or scrap? (offer to the host) | 20 | Stay out | note |
 | 👍 Plead to spare / 👎 Push to scrap (offer) | 45 | No deal | deal panel |
 | ✦ Treacherous (not asked in 2.0) | 20 | Stay | note |
-| 👑 You host: pick the fighters | 30 | your picks, filled up with the most fame (what the host's Skip does) | note (the host step) |
-| 👑 You host: spare or scrap | 20 | ★ Spare (what the host's Skip does) | note (the host step) |
+| 👑 You host: pick the fighters | **60** (T84; was 30, `BAL.hostPickMs`) | your picks **kept**, only the missing team(s) filled in with the most fame; the ⌛ line names what was kept and what was filled in (the host's Skip does the same since T84) | note (the host step) |
+| 👑 You host: spare or scrap | **30** (T84; was 20, `BAL.hostFateMs`) | ★ Spare (what the host's Skip does) | note (the host step) |
 | Reaction window | 10 (T2, unchanged) | Let it happen | note |
 | ⚔️ Send a robot (invited; T47) | 30 | your strongest ready robot (what the host's Skip does) | note (the send step) |
 | 🔩 Which robot gets a won part (2+ can take it; T47) | 20 | the robot T12's auto-fit picks (best odds), then Undo / Move | note (the install step) |
@@ -466,4 +466,34 @@ round 2: value, log, odds overview, files; the trading floor in round 3's Market
 Test: `tools/mp-scenario/tips.js` (fresh browser, Got it, reload, a timed question with a tip pending, one per phase, Esc, the list,
 Show again, No more tips, bot runs, bookie / rarity / floor on their anchors with screenshots, online: a joined seat's tip and the
 host's state hash unchanged).
+
+## T84 (2 Dec 2026): the host's fighter pick, and the note at 1280 x 720
+
+Kev, 21 Nov playtest (K46a): as host he "ran out of time picking the fighters (30 s) and on spare or scrap (20 s)"; in three of his
+games a half-made pick was gone. K63a: at 1280 x 720 long questions in the note lost their last lines under the buttons. Friday plan:
+"OK JUST GO AHEAD FINISH UP FOR THE GAME FRIDAY DO YHOUR BEST".
+
+- **Longer host steps:** picking the fighters 60 s (`BAL.hostPickMs`), spare or scrap 30 s (`BAL.hostFateMs`), for a person host on
+  this page or on a joined screen (the host page judges, as T31). Every other timer is unchanged (the stand-in pick stays askBoxMs 30 s).
+- **A half-made pick is kept** (`fillPick`): time-out and the host's Skip (`skipSeat`, the waiting list's Skip for a joined host, and a
+  seat handed to the AI) keep what the host picked and fill in only the missing team(s), the most fame first (teams with a ready
+  robot, then any). The arena the host chose stays. Log: `⌛ No answer in time (👑 picking the fighters): kept your pick A; the game
+  filled in B (the most fame).` / `kept your pick A and B (nothing filled in)` / `nothing picked: the game invites A and B (the most
+  fame, as the host's Skip does)`; Skip: `⏭️ Skipped (👑 picking the fighters): kept your pick A; filled in B (the most fame).`
+  Before T84 the time-out already kept a pick (T31), but the **Skip wiped it** (the two with the most fame), and the timer was 30 s.
+- **No dead pick buttons:** while the other players may still offer the host a deal (`G.pickTeams` not open yet) the host's note says
+  "The other players can offer you a deal first … then you pick 2 teams." (before, its pick buttons did nothing; a joined host saw
+  its press and then lost it).
+- **The note grows** (`fitPrompt`): when a question (or any note) does not fit its zone, the note grows down by what it needs; the
+  "Before we move on" list moves down (and gives what it can spare with every row whole), then the log under it gets shorter (at least
+  90 px stay). Back in place when the content fits again. Only if it still does not fit: in the arena the round's format line goes
+  from the note (the pit's banner shows it), then tight as before. The trading floor's hint line wraps to two lines (it was cut "...").
+- **Measured** (`tools/mp-scenario/note-fit.js`: 34 questions with the longest texts, 20-letter W team names, next-gen damage text,
+  plus the host's pick note and its waiting state): 1280 x 720 before: 28 of 36 cut, 1,248 px of text hidden in all (worst: the host's
+  pick 177, the Botched Install window and spare or scrap 98, the robot offer 75); after: 0 of 36, 2 px in all (rounding). 1920 x 1080:
+  before 1 (the host's pick, 31 px), after 0. No button outside the note or off screen, no list row cut, the log at least 90 px.
+- Tests: `tools/mp-scenario/host-pick.js` (solo: 60 s / 30 s countdowns, one team kept + one filled in, two kept, none picked, the
+  waiting note; online: the host page's seat hosts, a joined seat hosts and clicks on its own screen (fight the same on every screen,
+  ⌛ line in its log), the host page's Skip keeps a joined host's pick); `note-fit.js`; `first-minute.js` now also fails on a cut
+  question in the note or a cut trading-floor hint.
 

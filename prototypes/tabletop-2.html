@@ -3917,7 +3917,7 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
    * Saved in this browser all the time (last 10 games), and into a folder on disk once you pick one
    * (📝 in the log header; pick ROBOCUS/playtests). Read them with: node tools/playtest-report.js playtests
    * ============================================================================ */
-  const BUILD = 'tabletop 2.1 2026-12-02a odds and power map re-measured after the balance tune';   // was: tabletop 2.1 2026-11-30g balance tune after the re-measure; tabletop 2.1 2026-11-30f odds and power map re-measured with the new damage and shapes; tabletop 2.1 2026-11-30e the last twelve robots with their own body shape; tabletop 2.1 2026-11-30d thirteen more robots with their own body shape; tabletop 2.1 2026-11-30c next gen is in the game: parts that fly off, damage you can see, eight new body shapes; nextgen 2026-11-30b body shapes; 2026-11-30a damage you can see; nextgen 2026-11-28a parts that fly off; 2026-11-28a joined screens answer faster; 2026-11-22l first-time tips
+  const BUILD = 'tabletop 2.1 2026-12-02b host gets 60 s to pick the fighters, the yellow note fits at 1280';   // was: tabletop 2.1 2026-12-02a odds and power map re-measured after the balance tune; tabletop 2.1 2026-11-30g balance tune after the re-measure; tabletop 2.1 2026-11-30f odds and power map re-measured with the new damage and shapes; tabletop 2.1 2026-11-30e the last twelve robots with their own body shape; tabletop 2.1 2026-11-30d thirteen more robots with their own body shape; tabletop 2.1 2026-11-30c next gen is in the game: parts that fly off, damage you can see, eight new body shapes; nextgen 2026-11-30b body shapes; 2026-11-30a damage you can see; nextgen 2026-11-28a parts that fly off; 2026-11-28a joined screens answer faster; 2026-11-22l first-time tips
   const PT = { game: null, dir: null, dirState: 'none', timer: null, lastKey: null, errs: 0, errSeen: {} };
   const ptDiv = document.createElement('div');
   const ptPlain = h => { ptDiv.innerHTML = String(h == null ? '' : h).replace(/<br\s*\/?>/g, ' / '); return ptDiv.textContent; };   // the browser strips the tags (help text in attributes too)
@@ -11959,6 +11959,11 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
   /* The changelog (Kev, 15 Nov: "a changelog with all the changes next to the sound button"). Newest first; add a block at the top
    * with every build that changes what players see. */
   const CHANGES = [
+    ['2.1, more time for the host, the yellow note fits', '2 Dec 2026', [
+      'As host you get 60 seconds to pick the fighters (was 30) and 30 seconds for spare or scrap (was 20). When the time runs out, the teams you already picked stay; the game only fills in what is missing (the most fame) and the log says which was which. The host\'s Skip does the same.',
+      'While the other players can still offer you a deal, the note says so instead of showing pick buttons that did nothing yet.',
+      'On a small screen (1280 x 720) a long question no longer hides its last lines under the buttons: the yellow note grows, and the list of who we wait for and the log move down a little until you answer. The trading floor\'s hint line wraps instead of being cut.',
+    ]],
     ['2.1, balance tune after the re-measure', '30 Nov 2026', [
       'Level 4 is a real step up again: Pogo\'s spring casing and Bricklayer\'s brick stack hold on longer (they still come off, less often), Trebuchet\'s and Orbiter\'s pieces too; Railgun, Trebuchet and Bricklayer have slightly less extreme body shapes; Pogo\'s feet are tougher.',
       'Grandmaster and Pincher a little weaker with next gen on (they had risen past their level). Gyro\'s shell no longer shakes loose so fast when Yoyo\'s saw or Pincher\'s arms grind on it.',
