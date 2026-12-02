@@ -17,3 +17,7 @@ mp-test seeds 11-15: 5/5 OK, desyncs 0 on every client, 8/13/7/12/7 fights
 click 26120304, 305: OK (click 6 games: 5 OK, 1 reload-slow finding to rerun)
 flyoff-game-shots, levels-game-shots: OK
 scenarios so far OK: market-step, market-step-online, reaction-note, reaction-own, questions-note
+chaos seeds 5, 21: OK, desyncs 0 (drop+rejoin, host Skip, leave for good -> AI, save in new room); 1.0 page mp-test OK
+all single-situation scripts OK (rejoin, host-reload, first-minute, tips, lag, host-pick, note-fit 0/36 cut at both sizes, trading-floor, stand-in, repair-all, garage(-online), repair-note(-online), resting, exhaust-cards, vote-rules, market-step(-online), reaction(-note,-own), questions-note/remote, buyout-price, robot-value, logs, backing, decline, waiting, fight-panels, cards 0 differences)
+new tip-piece.js: 13th tip shows on the LOST tag, Got it stored. nextgen part 2 with pressed look + 📶 badge: OK
+layout-check (1.0 page) 1280: 15 states, 2 notes by design, 0 errors; 1920: 1 note; ai seed 140 rerun: finished, 0 errors
