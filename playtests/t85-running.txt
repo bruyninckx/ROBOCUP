@@ -13,3 +13,7 @@ nextgen-online part 3 OK (robots start next fight without piece, same on 4 scree
 remote.js both (1 game, 10 min, load 12): stopped in round 4 by time, 3 fights, 0 different, 0 stuck, 0 errors
 click-game seeds 26120300, 301: OK
 mp-test seed 11: OK (16.5 min under load 15). click 26120302 OK; 26120303 (chaos): 1 finding: seat 1 not back within 20 s after a reload (load 15, 8 tabs): rerun alone
+mp-test seeds 11-15: 5/5 OK, desyncs 0 on every client, 8/13/7/12/7 fights
+click 26120304, 305: OK (click 6 games: 5 OK, 1 reload-slow finding to rerun)
+flyoff-game-shots, levels-game-shots: OK
+scenarios so far OK: market-step, market-step-online, reaction-note, reaction-own, questions-note
