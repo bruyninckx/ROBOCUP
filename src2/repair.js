@@ -162,12 +162,14 @@
     return c;
   }
   /* T73: what a lost piece costs (logits), from the wins starting without it against the same fights keeping it (docs/robocus-flyoff.md,
-   * `flyoff.js gone <robot> 4`: 128 fights each way against the whole field; Popcorn from step 1). logit(keep) - logit(gone), never below 0
-   * (Grandmaster wins more without its hat), at most a lost weapon (3.0). Several pieces (Tarantula, Hydra): in proportion. */
-  const PIECE_WINS = { Buzzkill: [30, 29], Popcorn: [28, 7], Bricklayer: [97, 33], Gyro: [69, 8], Railgun: [93, 91], Scavenger: [83, 24], Grandmaster: [77, 89], Whaler: [72, 59],
-    Jukebox: [101, 27], Pogo: [97, 30], Blacksmith: [56, 51], Lodestone: [95, 88], Hornet: [19, 6], Tarantula: [92, 39], Hydra: [67, 46], Forklift: [31, 28], Mincer: [27, 8],
-    Scythe: [36, 15], Snapjaw: [24, 17], Thumper: [31, 19], Wrecker: [30, 10], Corkscrew: [51, 21], Mauler: [41, 14], Thwacker: [60, 54], Vertigo: [51, 23], Angler: [73, 70],
-    Pincher: [65, 63], Yoyo: [61, 18], Gaucho: [73, 49], Slingshot: [74, 54], Orbiter: [101, 48], Rotisserie: [90, 24], Trebuchet: [96, 53] };
+   * `flyoff.js gone <robot> 4`: 128 fights each way against the whole field). logit(keep) - logit(gone), never below 0 (Grandmaster,
+   * Lodestone, Pincher, Thwacker, Whaler, Forklift win as much or more without it), at most a lost weapon (3.0). Several pieces
+   * (Tarantula, Hydra): in proportion. T83 (2 Dec): all 33 re-measured as the game fights today (`flyoff.js gone <robot> 4 --game`:
+   * next gen on, the 33 body shapes, the T81 / T83 tune, wear on); before that from switch-off fights with the old shapes. */
+  const PIECE_WINS = { Buzzkill: [41, 25], Popcorn: [38, 10], Bricklayer: [108, 56], Gyro: [75, 15], Railgun: [101, 92], Scavenger: [81, 20], Grandmaster: [75, 76], Whaler: [64, 68],
+    Jukebox: [98, 43], Pogo: [104, 32], Blacksmith: [62, 52], Lodestone: [93, 95], Hornet: [37, 13], Tarantula: [80, 34], Hydra: [83, 52], Forklift: [35, 40], Mincer: [43, 15],
+    Scythe: [34, 24], Snapjaw: [44, 18], Thumper: [29, 26], Wrecker: [35, 20], Corkscrew: [42, 25], Mauler: [45, 17], Thwacker: [66, 74], Vertigo: [62, 32], Angler: [78, 76],
+    Pincher: [63, 65], Yoyo: [76, 32], Gaucho: [69, 48], Slingshot: [77, 44], Orbiter: [101, 46], Rotisserie: [106, 40], Trebuchet: [99, 65] };
   const lgt = (k, n = 128) => { const p = Math.min(n - 0.5, Math.max(0.5, k)) / n; return Math.log(p / (1 - p)); };
   const PIECE_COST = {}; for (const [k, [a, b]] of Object.entries(PIECE_WINS)) PIECE_COST[k] = a || b ? Math.round(Math.min(3, Math.max(0, lgt(a) - lgt(b))) * 100) / 100 : 0;
   const pieceCost = pc => (PIECE_COST[pc.name] || 0) * Math.min(1, pc.n / (pc.count || 1));

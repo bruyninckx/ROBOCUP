@@ -133,3 +133,59 @@ PC) is the final word and should follow this merge. Until then the bookie's matc
 not touched by hand) is a little stale for these eight robots. With next gen off nothing changed: fingerprint 470f6923, sync
 89a95280. Railgun is at the low end (72.3; its fully old shape measured 80.9 ± 4.8, so the next step, if Kev's run shows it low,
 is its last bit of stretch).
+
+## Yoyo (T83, 2 Dec 2026)
+
+Kev's second full run (`rebalance/kev-2026-12-02`, 384 fights a pair) showed one robot out of order: Yoyo (L2) won 39% against the
+field, 36% against its own level and 24% a level up, below the level 1 average. Kev: "OK JUST GO AHEAD FINISH UP FOR THE GAME FRIDAY".
+
+### Why (build box, `tune-ng.js field Yoyo`, 256 fights a robot, each against the 32 others, sides swapped; ± about 6)
+
+| variant | vs the field | own level (32) | a level up (48) | winch cover off | paired change |
+|---|---|---|---|---|---|
+| as in the game | 42.2 | 25 | 29 | 52% | - |
+| the winch cover never comes off | 45.7 | 22 | 40 | 0% | +3.5 ± 4.0 |
+| its old (square) shape | 35.5 | 34 | 21 | 59% | -6.6 ± 6.7 |
+| next gen off (the old game) | 42.2 | 28 | 23 | - | +0.0 ± 7.1 |
+
+So neither its piece (+3.5) nor its drum shape (the drum helps it: the old shape is 6.6 worse) is the cause: Yoyo was this weak
+before next gen too (the 21 Nov table had it at 45%; T81 made Gyro's shell stand up to Yoyo's saw, so Gyro went from 23% to 60%
+against it). The fair lever is its power, and only with next gen on: the same next-gen-only power dial Grandmaster and Pincher got
+(`NG_BODY.Yoyo.ngK`, HP and damage x ngK, only with the switch on).
+
+### What changed (next gen only): `NG_BODY.Yoyo.ngK = 1.12`
+
+Build box, the same seeds before and after (95% ranges):
+
+| | before | ngK 1.12 | fights |
+|---|---|---|---|
+| vs the field (each of the 32 others, 16 fights each) | 41.2 ± 4.3 | **45.3 ± 4.3** (paired +4.1 ± 4.8) | 512 |
+| vs its own level (Angler, Gyro, Pincher, Whaler, 96 each) | 32.3 ± 4.7 | **48.4 ± 5.0** (paired +16.1 ± 6.2) | 384 |
+| Angler / Gyro / Pincher / Whaler | 15 / 35 / 50 / 29 | 34 / 64 / 60 / 35 | 96 each |
+| a level up (subset of the field run) | 27 | 35 | 96 |
+| winch cover off | 54% | 58% | |
+
+Tried: ngK 1.10 (field 45.7, +4.5), 1.15 (52.1, +10.9; own level 56 on 64 fights), 1.25 (54.3, +13.1), 1.10 with a bigger winch
+cover pool 120 (46.5 on 256). 1.12 is the smallest step that reaches the targets (about 45-50 vs the field, 42+ vs its own level);
+1.15 would be the next step if Kev's next full run still shows Yoyo low. With next gen off nothing changed: fingerprint 470f6923,
+sync 89a95280. The winch cover still comes off (about half the fights) and is drawn as before.
+
+### Yoyo's pairs in the matchup table, re-measured (T83 slice)
+
+`node tools/damage-lab/rebalance.js --with=Yoyo --fights=192 --workers=2` (new option `--with`: only the pairs that include these
+robots, with the full run's seeds), then `rebalance-apply.js <folder> --merge` (a `--with` run is refused without `--merge`, so it
+can never replace the whole table). 48 pairs (open floor 32, saws / killbox / cage / ice 4 each), **192 fights a pair (9,216
+fights, 1 h 32 min here)**, not 384: the build box was shared with other jobs and 384 would not have fitted the day; a pair is good
+to about ±7 points (95%, a 50-50 pair), Yoyo's robot numbers to ±1-4. Results kept in `tools/damage-lab/rebalance/t83-yoyo-2026-12-02/`.
+Every other pair of the table is Kev's run of 2 Dec, unchanged. Files stamp after the merge: c6bb566e.
+
+| Yoyo, open floor | Kev's run (ngK 1) | now (ngK 1.12) | fights |
+|---|---|---|---|
+| vs the field | 39 | **46.9 ± 1.2** | 6,144 |
+| vs its own level | 36 | **47.1 ± 3.5** (Angler 30 → 39, Gyro 40 → 64, Pincher 51 → 59, Whaler 22 → 27) | 768 |
+| a level up | 24 | 32.6 ± 2.7 | 1,152 |
+| vs level 0 / 1 / 4 | 73 / 47 / 10 | 81 / 54 / 15 | |
+
+Against its own level in the arenas: saws 31 → 41, killbox 26 → 34, cage 38 → 52, ice 30 → 46 (768 fights each, ± 3.5).
+Yoyo now sits inside level 2 (the others: 52-57) and above the level 1 average (41). Side effect: Gyro's one good matchup at its own
+level was Yoyo (Gyro 60% in Kev's run); it is now 36%, so Gyro's own-level number drops from 25% to about 19%.

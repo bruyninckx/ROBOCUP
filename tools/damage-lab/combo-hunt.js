@@ -35,10 +35,22 @@ const K = (set, n, b, o, ob, f) => [set, n, b, o, ob, f].join('~');
 const parseBuild = b => { const parts = [], rar = {}; if (b) for (const x of b.split(',')) { const [k, t] = x.split('@'); parts.push(k); if (t) rar[k] = +t; } return { parts, rar: Object.keys(rar).length ? rar : null }; };
 function mkRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-function fight(L, LU, key) {
+// T83 (2 Dec): the fights run with the game's own fight options, read from prototypes/tabletop-2.html (BAL_DEFAULT: flyoff, wear,
+// levelBoost) the same way tools/damage-lab/rebalance.js reads them: next gen on (parts that fly off, body shapes follow), wear on.
+// Before T83 the hunt fought with wear on and next gen OFF (Kev's run of 22 Nov). The options are in the fingerprint below, so an
+// old results folder is never mixed in.
+function gameOptions() {
+  const H = fs.readFileSync(path.join(ROOT, 'prototypes', 'tabletop-2.html'), 'utf8');
+  const i = H.indexOf('const BAL_DEFAULT = {'), B = i >= 0 ? H.slice(i, i + 40000) : '';
+  const val = k => { const m = B.match(new RegExp('\\n\\s*' + k + ':\\s*([^,\\s]+)')); return m ? m[1] : null; };
+  const fo = val('flyoff'), we = val('wear'), lb = val('levelBoost');
+  if (fo == null || we == null) throw new Error('could not read BAL.flyoff / BAL.wear from prototypes/tabletop-2.html');
+  return { flyoff: fo === 'true', wear: we !== 'false', levelBoost: lb != null && isFinite(+lb) ? +lb : 0 };
+}
+function fight(L, LU, key, G) {
   const [set, n, b, o, ob, fs_] = key.split('~'), f = +fs_, A = parseBuild(b), B = parseBuild(ob), sw = f % 2 === 1;
   const a = LU.build(n, A.parts, A.rar), bb = LU.build(o, B.parts, B.rar);
-  const S = L.create({ a: sw ? bb : a, b: sw ? a : bb, seed: seedOf(set, n, o, f), arena: 'open' });
+  const S = L.create({ a: sw ? bb : a, b: sw ? a : bb, seed: seedOf(set, n, o, f), arena: 'open', wear: G.wear, flyoff: G.flyoff });
   while (!S.over && S.t < 200) { L.step(S); S.fx.length = 0; }
   const w = S.result && S.result.winner;
   return [key, w == null ? 0.5 : ((w === 0) !== sw ? 1 : 0), Math.round(S.t * 10) / 10, (S.result && S.result.how) || '?'];
@@ -46,13 +58,13 @@ function fight(L, LU, key) {
 
 if (process.argv[2] === '--worker') {
   if (!process.env.COMBO_NORMAL_PRIORITY) try { os.setPriority(os.constants.priority.PRIORITY_LOW); } catch (e) { /* not allowed: fine */ }   // low priority: the PC stays usable (COMBO_NORMAL_PRIORITY=1: not)
-  const L = require('./engine.js'), LU = require('./lineup.js'); LU.usePK();
-  process.on('message', m => { if (m === 'bye') process.exit(0); process.send({ id: m.id, res: m.keys.map(k => fight(L, LU, k)) }); });
+  const G = JSON.parse(process.argv[3]), L = require('./engine.js'), LU = require('./lineup.js'); LU.usePK(); LU.levelBoost = G.levelBoost || 0;
+  process.on('message', m => { if (m === 'bye') process.exit(0); process.send({ id: m.id, res: m.keys.map(k => fight(L, LU, k, G)) }); });
   return;
 }
 
 // ---------- the lineup, the parts, the game's slot rules ----------
-const L = require('./engine.js'), LU = require('./lineup.js'); LU.usePK();
+const G = gameOptions(), L = require('./engine.js'), LU = require('./lineup.js'); LU.usePK(); LU.levelBoost = G.levelBoost || 0;
 const ALL = Object.assign({}, LU.ROBOTS, LU.ROBOTS4), NAMES = Object.keys(ALL), lv = n => ALL[n][0];
 const PARTS = Object.keys(LU.PARTS), kind = k => LU.PARTS[k].kind;
 const LEGS = PARTS.filter(k => kind(k) === 'legendary'), SLOT = PARTS.filter(k => kind(k) !== 'legendary');
@@ -127,15 +139,18 @@ const NW = Math.max(1, +opt('workers', Math.max(1, os.cpus().length - 1)));
 const HOURS = Math.max(0.25, +String(opt('hours', 3)).replace(',', '.') || 3), F1 = +opt('screen', 4), REPORT_ONLY = !!opt('report');
 const SUBJ = opt('robots') ? String(opt('robots')).split(',').filter(n => ALL[n]) : NAMES.slice();
 fs.mkdirSync(OUT, { recursive: true });
-const FP = crypto.createHash('md5').update(fs.readFileSync(path.join(DL, 'engine.js'))).update(fs.readFileSync(path.join(DL, 'lineup.js'))).digest('hex').slice(0, 8);
+// what the fights on file were fought with: engine, lineup and (T83) the game's fight options; anything else: a fresh folder
+const FP = crypto.createHash('md5').update(fs.readFileSync(path.join(DL, 'engine.js'))).update(fs.readFileSync(path.join(DL, 'lineup.js'))).update(JSON.stringify(G)).digest('hex').slice(0, 8);
+// --resumable (T83, for tools\combo-hunt.cmd): exit 0 if <out> holds a run this engine and these options can go on with, else 1
+if (opt('resumable')) { let st = null; try { st = JSON.parse(fs.readFileSync(path.join(OUT, 'state.json'), 'utf8')); } catch (e) { /* none */ } process.exit(st && st.fp === FP ? 0 : 1); }
 const STATE_F = path.join(OUT, 'state.json'), FIGHTS_F = path.join(OUT, 'fights.jsonl');
 let state = fs.existsSync(STATE_F) ? JSON.parse(fs.readFileSync(STATE_F, 'utf8')) : {};
-if (state.fp && state.fp !== FP) { console.log(`The engine changed since the fights in ${OUT} were run (${state.fp} -> ${FP}): starting a fresh folder.`);
+if (state.fp && state.fp !== FP) { console.log(`The engine, the robots or the game's fight options changed since the fights in ${OUT} were run (${state.fp} -> ${FP}): moving them to ${path.basename(OUT)}-old-${state.fp}, starting a fresh folder.`);
   fs.renameSync(OUT, OUT + '-old-' + state.fp); fs.mkdirSync(OUT, { recursive: true }); state = {}; }
 if (state.robots && state.robots.join() !== SUBJ.join() && !opt('robots')) SUBJ.splice(0, SUBJ.length, ...state.robots);
 if (state.screen) { if (opt('screen') && +opt('screen') !== state.screen) console.log('(keeping the screen size of the earlier run: ' + state.screen + ')'); }
 const SCREEN = state.screen || F1;
-Object.assign(state, { fp: FP, robots: SUBJ, screen: SCREEN, hours: state.hours || HOURS });
+Object.assign(state, { fp: FP, game: G, robots: SUBJ, screen: SCREEN, hours: state.hours || HOURS });
 const saveState = () => fs.writeFileSync(STATE_F, JSON.stringify(state, null, 1));
 saveState();
 
@@ -157,7 +172,7 @@ let pool = null;
 function mkPool() {
   const W = [], q = []; let id = 0; const wait = new Map(); const out = fs.openSync(FIGHTS_F, 'a');
   const give = w => { if (!q.length) { w.busy = false; return; } const job = q.shift(); w.busy = true; wait.set(job.id, job); w.p.send({ id: job.id, keys: job.keys }); };
-  const add = () => { const p = fork(__filename, ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] }), w = { p, busy: false };
+  const add = () => { const p = fork(__filename, ['--worker', JSON.stringify(G)], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] }), w = { p, busy: false };
     p.on('message', m => { const job = wait.get(m.id); wait.delete(m.id);
       fs.writeSync(out, m.res.map(a => JSON.stringify(a)).join('\n') + '\n');
       for (const a of m.res) { R.set(a[0], a[1]); T.set(a[0], [a[2], a[3]]); } ranNow += m.res.length; stageDone += m.res.length; show();
@@ -206,7 +221,7 @@ const cat = (d, x, s1) => (d >= RULE.epicGain && x >= RULE.epicOver && s1 > 0) ?
 const rank = { epic: 2, great: 1, '': 0, poor: -1 };
 
 async function plan() {
-  const A = { meta: { robots: SUBJ, screen: SCREEN, fp: FP, rule: RULE }, old: oldTables() };
+  const A = { meta: { robots: SUBJ, screen: SCREEN, fp: FP, game: G, rule: RULE }, old: oldTables() };
   const subj = SUBJ;
   if (opt('depth') != null && opt('depth') !== true) { state.depth = +opt('depth'); saveState(); }
   // ===== stage 1: screen =====
@@ -342,7 +357,7 @@ async function plan() {
 }
 
 (async () => {
-  console.log(`ROBOCUS combo hunt: ${SUBJ.length} robots, ${PARTS.length} part cards, ${NW} workers. Results: ${OUT}`);
+  console.log(`ROBOCUS combo hunt: ${SUBJ.length} robots, ${PARTS.length} part cards, ${NW} workers. Fights as the game has them: parts that fly off ${G.flyoff ? 'ON' : 'off'}, wear ${G.wear ? 'on' : 'off'}. Engine+robots+options ${FP}. Results: ${OUT}`);
   if (loaded) console.log(`  (going on from an earlier run: ${loaded} fights on file)`);
   let A;
   try { A = await plan(); } finally { if (pool) pool.close(); }

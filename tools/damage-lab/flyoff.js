@@ -5,8 +5,18 @@
 // T68: node flyoff.js gone Gyro [seedsPerOpponent=4] [shard=0/1] > g.jsonl    (switch off; the robot without its piece from the start,
 //      spec.flyoffGone, against the same robot keeping it, spec.flyoffKeep: same seeds; the behaviour change)
 //      node flyoff.js gonereport g.jsonl ...
+//      T83 (2 Dec): add --game to fight as the game does today (next gen on: parts that fly off, body shapes, the T81 tune; wear
+//      on), read from prototypes/tabletop-2.html like rebalance.js; the same seeds. src2/repair.js PIECE_WINS comes from these.
+//      node flyoff.js piecewins g.jsonl ...   (the PIECE_WINS line: wins keeping it / without it, out of 128, per robot)
 const L = require('./engine.js'), LU = require('./lineup.js'); LU.usePK();
-const args = process.argv.slice(2);
+const args = process.argv.slice(2).filter(a => a !== '--game'), GAME = process.argv.includes('--game');
+const GOPT = (() => { if (!GAME) return { flyoff: false };
+  const H = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'prototypes', 'tabletop-2.html'), 'utf8'), i = H.indexOf('const BAL_DEFAULT = {'), B = i >= 0 ? H.slice(i, i + 40000) : '';
+  const val = k => { const m = B.match(new RegExp('\\n\\s*' + k + ':\\s*([^,\\s]+)')); return m ? m[1] : null; }, fo = val('flyoff'), we = val('wear'), lb = val('levelBoost');
+  if (fo == null || we == null) throw new Error('could not read BAL.flyoff / BAL.wear from prototypes/tabletop-2.html');
+  LU.levelBoost = lb != null && isFinite(+lb) ? +lb : 0;
+  return { flyoff: fo === 'true', wear: we !== 'false' }; })();
+if (args[0] === 'piecewins') { pieceWins(args.slice(1)); return; }
 if (args[0] === 'report') { report(args.slice(1)); return; }
 if (args[0] === 'gonereport') { goneReport(args.slice(1)); return; }
 if (args[0] === 'field') { fieldReport(args.slice(1)); return; }
@@ -28,9 +38,9 @@ if (gone) {
     const seed = 1000 + k * 37 + field.indexOf(opp) * 1009, swap = k % 2 === 1;
     for (const g of [false, true]) {
       const me = Object.assign(LU.build(name), g ? { flyoffGone: true } : { flyoffKeep: true }), them = LU.build(opp);
-      const S = L.run(swap ? { a: them, b: me, seed, arena: 'open', flyoff: false } : { a: me, b: them, seed, arena: 'open', flyoff: false });
+      const S = L.run(Object.assign(swap ? { a: them, b: me, seed, arena: 'open' } : { a: me, b: them, seed, arena: 'open' }, GOPT));
       const R = S.robots[swap ? 1 : 0];
-      console.log(JSON.stringify(Object.assign({ name, opp, seed, gone: g, win: S.result ? (S.result.winner === R.id ? 1 : 0) : 0.5 }, weap(R, S))));
+      console.log(JSON.stringify(Object.assign({ name, opp, seed, gone: g, ng: GOPT.flyoff ? 1 : 0, win: S.result ? (S.result.winner === R.id ? 1 : 0) : 0.5 }, weap(R, S))));
     }
   }
   return;
@@ -122,4 +132,16 @@ function fieldReport(files) {
   out.sort((a, b) => Math.abs(b.field) - Math.abs(a.field));
   console.log('robot | has a piece | fights measured | change vs the whole field (points, 95%) | change in its fights against breakaway robots');
   for (const o of out) console.log(`${o.X} | ${o.own ? 'yes' : 'no'} | ${o.n} | ${o.field >= 0 ? '+' : ''}${o.field.toFixed(1)} ± ${o.ci.toFixed(1)} | ${o.own ? '-' : (o.vsPiece >= 0 ? '+' : '') + o.vsPiece.toFixed(1) + ' (' + o.opp + ' opponents)'}`);
+}
+
+// T83: the PIECE_WINS entries (src2/repair.js) from gone runs: per robot [wins keeping it, wins without it], scaled to 128 fights
+function pieceWins(files) {
+  const fs = require('fs'), rows = files.flatMap(f => fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)));
+  const by = {}; for (const r of rows) (by[r.name] = by[r.name] || []).push(r);
+  const lgt = (k, n = 128) => { const p = Math.min(n - 0.5, Math.max(0.5, k)) / n; return Math.log(p / (1 - p)); };
+  const out = {};
+  for (const [n, rs] of Object.entries(by)) { const K = rs.filter(r => !r.gone), G = rs.filter(r => r.gone), s = A => A.reduce((a, r) => a + r.win, 0);
+    const k = Math.round(s(K) * 128 / K.length), g = Math.round(s(G) * 128 / G.length), c = Math.round(Math.min(3, Math.max(0, lgt(k) - lgt(g))) * 100) / 100;
+    out[n] = [k, g]; console.log(`${n}\tkeep ${s(K)}/${K.length}\tgone ${s(G)}/${G.length}\tcost ${c.toFixed(2)}\tng ${rs[0].ng || 0}`); }
+  console.log('PIECE_WINS = ' + JSON.stringify(out).replace(/"(\w+)":/g, '$1: ').replace(/,(?=\w)/g, ', '));
 }

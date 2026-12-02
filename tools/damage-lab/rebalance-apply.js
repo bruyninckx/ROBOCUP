@@ -26,8 +26,8 @@ function gameOptions() {
 const FP = crypto.createHash('md5').update(['dmath.js', 'engine.js', 'lineup.js'].map(f => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n')).update(JSON.stringify(gameOptions())).digest('hex').slice(0, 8);
 if (FP !== M.fp) { const m = `the run fought with engine+robots ${M.fp}, ${ROOT} has ${FP} (the engine, the robots or the game's fight options changed since)`; if (!flag('force')) die(m + '. Run it again, or --force.'); console.log('WARNING: ' + m); }
 const LU = require(path.join(SRC, 'lineup.js')), NAMES = Object.keys(Object.assign({}, LU.ROBOTS, LU.ROBOTS4));
-const full = M.complete && NAMES.every(n => M.robots.includes(n)) && ['open', 'saws', 'killbox', 'cage', 'ice'].every(a => M.arenas.includes(a));
-if (!full && !flag('merge')) die(`the run is ${M.complete ? '' : 'not complete and '}${NAMES.every(n => M.robots.includes(n)) ? '' : 'not every robot (' + M.robots.length + ' of ' + NAMES.length + ') and '}not the whole table: use --merge to replace only its pairs.`);
+const full = M.complete && !(M.with && M.with.length) && NAMES.every(n => M.robots.includes(n)) && ['open', 'saws', 'killbox', 'cage', 'ice'].every(a => M.arenas.includes(a));
+if (!full && !flag('merge')) die(`the run is ${M.with && M.with.length ? 'a slice (only pairs with ' + M.with.join(', ') + ') and ' : ''}${M.complete ? '' : 'not complete and '}${NAMES.every(n => M.robots.includes(n)) ? '' : 'not every robot (' + M.robots.length + ' of ' + NAMES.length + ') and '}not the whole table: use --merge to replace only its pairs.`);
 
 const F = path.join(DL, 'matrix-data.json'), OLD = fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, 'utf8')) : { arenas: {} };
 const how = { tool: 'T79 rebalance.js', run: M.made, fights: M.fights, fightsAPair: M.fightsAPair, fp: M.fp, stamp: M.stamp, flyoff: M.game.flyoff, wear: M.game.wear, merged: !full };
@@ -51,8 +51,9 @@ REFRESHED by this run (they read the matchup table, src2/matrix.js):
   - the Lineup Arena's and the Contact Lab's matchup overview (prototypes/lineup-arena.html, contact-lab.html)
 NOT refreshed (separate measurements, still from before next gen):
   - PART_FIT / EPIC / TRIPLE (great and poor fits, epic combos, giant-slayer builds): the combo hunt, tools\\combo-hunt.cmd
-    (tools/damage-lab/combo-hunt.js; it fights with wear but NOT with flyoff today: it needs flyoff: true added before a re-run)
-  - what a lost piece costs (src2/repair.js PIECE_WINS): tools/damage-lab/flyoff.js gone <robot> (docs/robocus-flyoff.md)
+    (tools/damage-lab/combo-hunt.js; since T83 it fights with the game's options: next gen on, wear on)
+  - what a lost piece costs (src2/repair.js PIECE_WINS): tools/damage-lab/flyoff.js gone <robot> 4 --game, then flyoff.js piecewins
+    (docs/robocus-flyoff-game.md; re-measured with next gen on in T83, 2 Dec)
   - what carried damage costs (BODY_COST, DRIVE_LOST, MARK_COST in src2/repair.js): wear-study.js / wear-fit.js / markcost.js
   - the strength model's level and part values (LEVEL, PART, LEG, CHIP in src2/repair.js): parttest.js / chipfit.js
   - arena fits (ARENA_FIT), free-for-all and 2v2 tags (FFA_FIT, TEAM_FIT), style tags and hard hitters: wear-tables.js jobs
