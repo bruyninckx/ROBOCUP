@@ -15,7 +15,7 @@ function render(A) {
   const kv = Object.entries(A.v || {}).sort((a, b) => a[0] < b[0] ? -1 : 1);
   o('# ROBOCUS combo hunt: report');
   o('');
-  o(`${A.meta.fights} fights, ${A.meta.robots.length} robots (${A.meta.robots.length === 33 ? 'the whole lineup' : A.meta.robots.join(', ')}), every part card, wear on, open floor. ` +
+  o(`${A.meta.fights} fights, ${A.meta.robots.length} robots (${A.meta.robots.length === 33 ? 'the whole lineup' : A.meta.robots.join(', ')}), every part card, ${A.meta.game ? (A.meta.game.flyoff ? 'next gen on (parts that fly off, body shapes), ' : 'next gen off, ') + (A.meta.game.wear ? 'wear on' : 'wear off') : 'wear on, next gen off'}, open floor. ` +
     `Depth ${A.meta.depth} of 8 (${A.meta.hours} h asked). Speed ${A.meta.rate || '?'} fights a second on ${A.meta.workers} workers (${A.meta.cores} logical processors). Engine ${A.meta.fp}${A.meta.rev ? ', branch at ' + A.meta.rev : ''}.`);
   o('');
   o('How to read it: "gain" is points of win % against robots a level up (level 4: its own level), with and without the part on the same seeds; the range in brackets is 95%. ' +

@@ -6,6 +6,29 @@ models etc, make a gigantic program to run on my pc to find combos that work rea
 Branch `claude/combo-hunt`. Kev's run came back on 22 Nov (278,626 fights) and its tables are in the game since build
 2026-11-22j (T65): see "Results of Kev's run, 22 Nov" at the end.
 
+## The next-gen hunt (T83, 2 Dec 2026): run it again after the playtest
+
+Kev's run of 22 Nov fought with wear on but **next gen off** (no parts flying off, the old square bodies). The game plays with next
+gen on since T73-T81, so PART_FIT / EPIC / TRIPLE are from the old fights. Since T83 the hunt fights exactly as the game does: it
+reads the fight options from the game page (`BAL_DEFAULT` in `prototypes/tabletop-2.html`: parts that fly off on, so the 33 body
+shapes and the T81 / T83 tune; wear on), the same way `tools/damage-lab/rebalance.js` does. Everything else is as before (staged,
+resumable, all cores but one, low priority, the same report and apply).
+
+- **What Kev double-clicks:** `tools\combo-hunt.cmd` (from the ROBOCUS folder, the Desktop, anywhere). It now gets the latest game
+  (`main`, after this is merged) into its own folder `%USERPROFILE%\robocus-combo` (it never touches the ROBOCUS folder), asks
+  "How many hours? [3]": press Enter.
+- **How long on Kev's PC:** next-gen fights run about 39 a second there (his rebalance runs: 39.1 and 39.6 a second on 15 workers).
+  Stage 1 (22,176 fights) takes about 10 minutes and times the PC; with 3 hours the program then picks depth 7 of 8, the same depth
+  as his last hunt (278,626 fights), which is **about 2 hours** (2-2.5 h with the PC in use). Typing 8 (overnight) picks depth 8
+  (about 400,000 fights, about 3 hours).
+- **What comes back:** one file, `%USERPROFILE%\robocus-combo\combo-results\combo-hunt-results.json.gz` (the window names it at
+  the end). `report.md` next to it is the plain-English report.
+- **Old results are never mixed in:** the results folder's fingerprint is now engine + robots + the game's fight options. Kev's old
+  `combo-results` folder (from 22 Nov, next gen off) is moved to `combo-results-old-<fingerprint>` on the first start, and the hours
+  question is asked again (`combo-hunt.js --resumable` tells the .cmd whether there is a run it can go on with). Stop (close the
+  window) and double-click again as before: it goes on where it stopped.
+- **Checked on the build box** (2 Dec, a slice: Thwacker, `--screen=1 --depth=0`, 1 worker): see "Checks (T83)" below.
+
 ## Run it (Kev)
 
 1. Double-click **`tools\combo-hunt.cmd`** (from the ROBOCUS folder, the Desktop, anywhere: it is self-contained).
@@ -15,7 +38,7 @@ Branch `claude/combo-hunt`. Kev's run came back on 22 Nov (278,626 fights) and i
 5. At the end it names **one file to send back**: `%USERPROFILE%\robocus-combo\combo-results\combo-hunt-results.json.gz`.
    The plain-English report is next to it (`report.md`) if you want to read it first.
 
-It does not touch the ROBOCUS folder: it clones this branch into `%USERPROFILE%\robocus-combo` (or updates that clone), installs
+It does not touch the ROBOCUS folder: it clones the game (`main` since T83; before that the branch `claude/combo-hunt`) into `%USERPROFILE%\robocus-combo` (or updates that clone), installs
 planck there once, and runs on all logical processors but one (15 of 16), each at low priority, so the PC stays usable (it just
 gets slower). Needs Git and Node (no Python).
 
@@ -142,6 +165,27 @@ estimate (the size of stages 3-4 depends on what stage 2 finds; on the slice its
   length to 0.1 s, how it ended). Two separate runs of a smaller slice end to end, at the same time in two folders (Thwacker and Angler, `--screen=1 --depth=0`, 2,148 fights each): the fight files are identical line for line (sorted: the order of lines depends on which worker finishes first), `analysis.json` and `combo-results.json` identical, `report.md` identical apart from the measured speed in its first line.
 - No engine change: stock-fight fingerprint (`l4-regress.js | md5sum`) **470f6923**, nothing under `src2/` changed (files stamp
   28762982, sync check 89a95280 untouched), game-sim check 2/2 finished, 0 page errors.
+
+## Checks (T83, 2 Dec, build box)
+
+A slice: `node tools/damage-lab/combo-hunt.js --robots=Thwacker --screen=1 --depth=0 --workers=1` (996 fights; the box was shared
+with other jobs, 0.5 fights a second).
+- It printed "Fights as the game has them: parts that fly off ON, wear on" and wrote the options into `state.json` and the report
+  ("next gen on (parts that fly off, body shapes), wear on").
+- Stopped by a kill after 16 fights, started again: "going on from an earlier run: 16 fights on file", finished with 996 fights,
+  996 different keys (no fight twice).
+- 30 fights picked across every stage (S, C, V, Y, H, W, T) fought again in a fresh process: 30 of 30 identical (score, length to
+  0.1 s, how it ended).
+- `--report` on the finished folder re-played the whole plan from `fights.jsonl` with no fight missing; report.md identical apart
+  from the speed line.
+- An old-style folder (a `state.json` with the 22 Nov fingerprint d60cb367) was moved to `<folder>-old-d60cb367` and a fresh one
+  started; `--resumable` said 1 (start fresh, ask the hours) for it and 0 for the slice folder.
+- `combo-apply.js` on the slice's `combo-results.json` printed the table text and changed no file. Nothing from this slice is in the
+  game (a 1-robot slice at depth 0 says nothing reliable; on these few fights Whiplash and Thwack-a-mole would fail the epic rule
+  because every part gains a lot for Thwacker with next gen on: only Kev's full run can say).
+- `tools\combo-hunt.cmd` keeps CRLF line ends (`.gitattributes`: `*.cmd text eol=crlf`). It fetches `main` and checks out
+  FETCH_HEAD, so an old single-branch clone of `claude/combo-hunt` in `%USERPROFILE%\robocus-combo` updates too (tried with a
+  single-branch clone here).
 
 ## First look, small numbers (the build box's slice, 22 Nov)
 
