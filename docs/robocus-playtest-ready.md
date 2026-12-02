@@ -74,7 +74,7 @@ What works: the join box is short and clear ("Your name", Join, "Rejoining a gam
 stamp is bottom left on every screen; the note says YOUR MOVE with a countdown; the "Before we move on" list says who is
 deciding; the trading floor fits under the pit at 1280 x 720; no button off screen at either size.
 
-Confusions (not fixed: looks / wording, Kev's call):
+Confusions (not fixed: looks / wording, Kev's call; 1 and 2 fixed in T84, 2 Dec: the note grows, the hint wraps):
 1. **1280 x 720: long questions in the note are cut.** The note's text runs under its buttons: "Host Moss Gears picks the
    fighters. This round: ⚔️ Duel · open floor." loses its last line under "Invite me"; the reaction window's "You have no card to
    play here." is half hidden. The buttons work; the sentence is lost. At 1920 x 1080 it fits.

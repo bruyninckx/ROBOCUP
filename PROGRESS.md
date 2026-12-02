@@ -1,5 +1,12 @@
 # ROBOCUS progress
 
+## 2026-12-02 (worker, T84): host's fighter pick and the note at 1280 x 720
+Kev (21 Nov playtest): as host he "ran out of time picking the fighters (30 s) and on spare or scrap (20 s)"; K63a: long questions cut at 1280 x 720. Branch `claude/t84`, page only (`prototypes/tabletop-2.html`), doc `docs/robocus-2.0.1-screen.md` section T84.
+- Host's own steps: fighters 60 s (`BAL.hostPickMs`), spare or scrap 30 s (`BAL.hostFateMs`). Time-out and Skip keep a half-made pick and fill in only what is missing (`fillPick`; the Skip used to wipe it); the ⌛ line says kept / filled in. While offers to the host are pending its note says so (no dead pick buttons).
+- The yellow note grows into the waiting list and then the log when its content needs it (rows stay whole, log keeps 90 px); in the arena the round's format line leaves a still-full note (the pit shows it); trading floor hint wraps to 2 lines.
+- Measured (`tools/mp-scenario/note-fit.js`, 36 notes per size, longest texts): 1280 x 720 28 cut / 1,248 px hidden -> 0 / 2 px; 1920 x 1080 1 / 31 px -> 0. New test `tools/mp-scenario/host-pick.js` (solo, host page hosting, joined host, Skip). `first-minute.js` also checks cut note text and the floor hint.
+- Checks: see the T84 hand-back (scenarios, game-sim 2/2, mp-test, fingerprint 470f6923, sync 89a95280). BUILD `tabletop 2.1 2026-12-02b`, files stamp d3afed43 (src2 unchanged).
+
 ## 2026-11-30 (worker, T81): balance tune after the re-measure
 Kev: "1 and 2 yes". Next-gen-only levers (switch off unchanged: fingerprint 470f6923, sync 89a95280). Why they moved, measured
 (`tools/damage-lab/tune-ng.js`, 256 fights a robot): Pogo and Bricklayer lost their only weapon (casing, brick stack) too often;

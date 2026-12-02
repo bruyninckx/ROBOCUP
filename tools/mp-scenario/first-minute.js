@@ -37,6 +37,8 @@ const path = require('path'), fs = require('fs'), { spawn } = require('child_pro
       const el = document.getElementById(id); if (!vis(el)) continue; const r = el.getBoundingClientRect();
       if (r.right > W + 1 || r.bottom > H + 1 || r.left < -1 || r.top < -1) res.push('box partly off screen: #' + id + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
     }
+    { const h = document.querySelector('#tradeFloor .tf-hint'); if (vis(h) && (h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1)) res.push('text cut: the trading floor\'s hint line'); }   // T84
+    { const pb = document.getElementById('promptBar'), tx = pb && pb.querySelector('.rx-txt'); if (vis(tx) && tx.scrollHeight > tx.clientHeight + 1) res.push('text cut: the question in the note (' + (tx.scrollHeight - tx.clientHeight) + ' px)'); }   // T84
     const pb = document.getElementById('promptBar');
     if (vis(pb)) { const a = pb.getBoundingClientRect();
       for (const id of ['tradeFloor', 'netWait', 'waitRail']) { const el = document.getElementById(id); if (!vis(el)) continue; const r = el.getBoundingClientRect();

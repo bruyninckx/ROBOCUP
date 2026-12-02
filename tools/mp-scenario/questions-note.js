@@ -218,7 +218,7 @@ const path = require('path'), fs = require('fs');
     const lastLog = () => p.evaluate(() => window.ROBOCUS_DEBUG.PT.game.events.filter(e => e.k === 'msg').slice(-25).map(e => e.text));
     const lateLine = async (name, re) => { const L = await lastLog(), l = L.filter(x => /^⌛ No answer in time/.test(x) && (!re || re.test(x))).pop();
       if (!l || (re && !re.test(l))) bad.push(tag + ' ' + name + ': no ⌛ line saying what was decided (' + JSON.stringify(L.slice(-3)) + ')'); else console.log(tag + ' ' + name + ' log: ' + l); };
-    const short = (a = 3000, bx = 4000, dl = 4000) => p.evaluate(([a, bx, dl]) => { const B = window.ROBOCUS_DEBUG.BAL; B.askMs = a; B.askBoxMs = bx; B.askDealMs = dl; }, [a, bx, dl]);
+    const short = (a = 3000, bx = 4000, dl = 4000) => p.evaluate(([a, bx, dl]) => { const B = window.ROBOCUS_DEBUG.BAL; B.askMs = a; B.askBoxMs = bx; B.askDealMs = dl; B.hostPickMs = bx === 30000 ? 60000 : bx; B.hostFateMs = a === 20000 ? 30000 : a; }, [a, bx, dl]);
     // real lengths, for the screenshots: a threat, a Tag Team offer, a backing request counting down in the note; the last 5 s; a box and a deal panel with the note pointing at them
     await short(20000, 30000, 45000);
     for (const [nm, start] of [['threat', () => { const D = window.ROBOCUS_DEBUG, G = D.G; D.dealAsk('💰 A threat', '<b>Rust Rivets</b> says it will wreck your Tow cable (Botched Install) unless you give <b>2 Cr</b>.', 0).then(v => { window.__res = v; }); }],
