@@ -902,6 +902,9 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
     // takes its safe default. askMs: a question in the note (one click); askBoxMs: one that stays in the box (ticks to set, a list
     // to read) and the host picking the fighters; askDealMs: a deal panel (credits and parts to put on the table)
     askMs: 20000, askBoxMs: 30000, askDealMs: 45000,
+    // T84 (Kev, 21 Nov playtest: as host he "ran out of time picking the fighters (30 s) and on spare or scrap (20 s)"): a person
+    // host's own steps get longer: picking the fighters 60 s (was askBoxMs), spare or scrap 30 s (was askMs)
+    hostPickMs: 60000, hostFateMs: 30000,
     // T59 (Kev, 22 Nov: "wonder how it was decided that rust rivets steps in here"): when an invited team drops out of a duel (no ready
     // robot, or it declines) and 2+ teams with a ready robot could step in, the host picks which (a person: a question, askBoxMs,
     // time up = the most fame, then seat order; an AI host: by its invitation valuation). false = the old way: the first in seat order
@@ -2632,6 +2635,9 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
         const mine = G.fight.robots.filter((r, e) => r && G.fight.teams[e] === HS);
         pb.innerHTML = (mine.length ? '<span class="sent-list">' + mine.map(r => '✓ ' + esc(r.name) + ' sent').join(' · ') + '</span>' : '') +
           '<span>' + (bookieOn ? '🎩 <b>The bookie is watching test fights</b> of this matchup to set the odds… (a few seconds)' : G.fight.format === 'double' && mine.length === 1 && readyRobots(t).some(r => !mine.includes(r)) ? '🤖🤖 <b>2 robots per side:</b> send a second robot (the question in the middle), or Just one.' : '⏳ <b>Fighters are in.</b> The bookie sets the odds next…') + '</span>';
+      } else if (G.host === HS && G.pickTeams == null) {
+        // T84: the other players may first offer you a deal (to be invited or left out); picks made now would be dropped, so no pick buttons yet
+        pb.innerHTML = '<span>👑 <b>You are Host.</b> The other players can offer you a deal first (to be invited or left out)… then you pick 2 teams.</span>';
       } else if (G.host === HS) {
         const n = (G.pickTeams || []).length;
         pb.innerHTML = '<span>👑 <b>You are Host:</b> pick 2 teams to invite (here, or their tickets / your rail) (' + n + '/2 picked)' + ((G.inviteOffers || []).length ? '. 🤝 Offers: ' + G.inviteOffers.map(o => '<b style="color:' + G.teams[o.team].col + '">' + esc(G.teams[o.team].name) + '</b> ' + bundleText(o.B) + (o.want === 'in' ? ' to be invited' : ' to be left out')).join(', ') + ' (paid if you do it)' : '') + (G.pendingFormat === 'mirror' ? '. 🪞 ' + esc(cardQ('mirror')) + ': each robot fights as 2 copies' : '') + (G.houseRobot ? '. 🏠 The House Robot joins' : '') + '.</span>' +
@@ -3585,6 +3591,7 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
   const clkNow = () => (QCLK.from != null ? QCLK.from : performance.now()) - QCLK.off, clkPaused = () => QCLK.from != null;
   const clkLeft = c => c && c.ms > 0 ? Math.max(0, c.ms - (clkNow() - c.t0)) : 0;
   const ASK_MS = () => BAL.askMs > 0 ? BAL.askMs : 20000, ASK_BOX_MS = () => BAL.askBoxMs > 0 ? BAL.askBoxMs : 30000, ASK_DEAL_MS = () => BAL.askDealMs > 0 ? BAL.askDealMs : 45000;
+  const HOST_PICK_MS = () => BAL.hostPickMs > 0 ? BAL.hostPickMs : 60000, HOST_FATE_MS = () => BAL.hostFateMs > 0 ? BAL.hostFateMs : 30000;   // T84
   const askMsFor = (html, buttons, opt) => opt && opt.ms != null ? opt.ms : noteFits(html, buttons) ? ASK_MS() : ASK_BOX_MS();
   // what the game decided for you, for the ⌛ line: opt.late, else the answer whose value is the default
   function lateTxt(html, buttons, def, opt) {
@@ -3627,8 +3634,8 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
   const asking = (seat, p) => { if (ASKING[seat] == null) return p; ASKING[seat]++; const end = () => { ASKING[seat] = Math.max(0, ASKING[seat] - 1); }; p.then(end, end); return p; };
   function hostStepNow() {
     if (!G || G.over || !G.teams || !isHuman(G.host)) return null;
-    if (G.phase === 'arena' && G.pickTeams && !G.fight && !G.hostStep && !G.chooseMyBot) return { k: 'invites', seat: G.host, ms: ASK_BOX_MS() };
-    if (G.phase === 'after' && G.awaitingJudgment && !G.fateBusy && G.fight && G.fight.loser) return { k: 'fate' + (G.fight.fateI || 1), seat: G.host, ms: ASK_MS() };
+    if (G.phase === 'arena' && G.pickTeams && !G.fight && !G.hostStep && !G.chooseMyBot) return { k: 'invites', seat: G.host, ms: HOST_PICK_MS() };   // T84: 60 s (was 30)
+    if (G.phase === 'after' && G.awaitingJudgment && !G.fateBusy && G.fight && G.fight.loser) return { k: 'fate' + (G.fight.fateI || 1), seat: G.host, ms: HOST_FATE_MS() };   // T84: 30 s (was 20)
     return null;
   }
   function stepClkTick() {
@@ -3646,13 +3653,23 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
     if (clkLeft(STEPC) <= 0) stepTimeout(s);
   }
   function stepClkPause() { if (STEPC && G && G.qclk && G.qclk.key === STEPC.key) { G.qclk = Object.assign({}, G.qclk, { left: Math.round(clkLeft(STEPC)), n: G.qclk.n + 1 }); } }
+  /* T84 (Kev: a half-made pick was wiped when the clock ran out): the host's pick is kept and only the missing teams are filled
+   * in, the most fame first (teams with a ready robot, then any: invite() handles a team without one). Used on time-out and by
+   * the host's Skip (skipSeat). Returns { kept, added }; G.pickTeams holds the full pick. */
+  function fillPick() {
+    const kept = (G.pickTeams || []).filter(i => G.teams[i]).slice(0, 2), pk = kept.slice(), added = [];
+    const by = arr => arr.slice().sort((a, b) => b.fame - a.fame);
+    by(G.teams.filter(t => readyRobots(t).length)).concat(by(G.teams.filter(t => !readyRobots(t).length))).forEach(t => { if (pk.length < 2 && !pk.includes(t.i)) { pk.push(t.i); added.push(t.i); } });
+    G.pickTeams = pk;
+    return { kept, added };
+  }
   function stepTimeout(s) {
     const seat = s.seat; STEPC = null; G.qclk = null;
     if (s.k === 'invites') {
-      const pk = (G.pickTeams || []).slice();
-      G.teams.filter(t => readyRobots(t).length).sort((a, b) => b.fame - a.fame).forEach(t => { if (pk.length < 2 && !pk.includes(t.i)) pk.push(t.i); });
-      say(seat, '⌛ <b>No answer in time</b> (👑 picking the fighters): the game invites ' + pk.map(i => nm(G.teams[i])).join(' and ') + (G.pickTeams && G.pickTeams.length ? ' (your pick, then the most fame)' : ' (the most fame, as the host\'s Skip does)') + '.', '#6E6457');
-      G.pickTeams = pk; if (pk.length === 2) runAct(seat, 'invite', []);
+      const f = fillPick(), nmL = a => a.map(i => nm(G.teams[i])).join(' and ');
+      say(seat, '⌛ <b>No answer in time</b> (👑 picking the fighters): ' + (f.kept.length ? 'kept your pick ' + nmL(f.kept) + (f.added.length ? '; the game filled in ' + nmL(f.added) + ' (the most fame)' : ' (nothing filled in)') : 'nothing picked: the game invites ' + nmL(f.added) + ' (the most fame, as the host\'s Skip does)') +
+        (G.arenaPick && G.arenaPick !== 'open' && ARENA_INFO[G.arenaPick] ? '; your arena ' + ARENA_INFO[G.arenaPick].icon + ' ' + esc(ARENA_INFO[G.arenaPick].name) + ' stays' : '') + '.', '#6E6457');
+      if (G.pickTeams.length === 2) runAct(seat, 'invite', []);
     } else {
       say(seat, '⌛ <b>No answer in time</b> (👑 spare or scrap): <b>' + esc(G.fight.loser.robot.name) + '</b> is spared.', '#6E6457');
       runAct(seat, 'fate', [false]);
@@ -8898,8 +8915,9 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
     if (G.awaitingJudgment && G.host === s) { runAct(s, 'fate', [false]); return; }
     if (G.crateChoices && G.crateChoices.team === s) { const CC = G.crateChoices; for (const id of aiCratePick(G.teams[s], CC.robot, CC.items)) { if (G.crateChoices !== CC) break; runAct(s, 'crate', [id]); } return; }
     if (G.phase === 'arena' && G.host === s && G.pickTeams && !G.fight && !G.hostStep) {
-      const opts = G.teams.filter(t => readyRobots(t).length).sort((a, b) => b.fame - a.fame).map(t => t.i);
-      G.pickTeams = opts.slice(0, 2); if (G.pickTeams.length === 2) runAct(s, 'invite', []); return;
+      const f = fillPick();   // T84: keep what the host picked, fill in the rest (was: the two with the most fame, the pick wiped)
+      if (f.kept.length) say(s, '⏭️ Skipped (👑 picking the fighters): kept your pick ' + f.kept.map(i => nm(G.teams[i])).join(' and ') + (f.added.length ? '; filled in ' + f.added.map(i => nm(G.teams[i])).join(' and ') + ' (the most fame)' : '') + '.', '#6E6457');
+      if (G.pickTeams.length === 2) runAct(s, 'invite', []); return;
     }
     if (mktOpen()) fitBids(s);   // T26: Skip locks the bids as they are, lowered to the credits if a trade left them too high
     const step = gatherStep(); if (step) runAct(s, step[1], []);
