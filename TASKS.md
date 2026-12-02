@@ -5,11 +5,10 @@ each list. A task is done when it is on `main` (commit and files stamp in the Do
 
 ## Waiting for Kev
 
-- **K76. After the balance tune (30 Nov):** (a) run `tools\\rebalance.cmd` again (starts fresh, about 2.5 h); (b)
-  Gyro still loses to Angler and Whaler almost every time (hook and harpoon against a shell spinner, also before
-  next gen): leave as a hard counter? (c) level 4 beats level 3 in 64.6% here, a little above the 60-63 asked: keep?
-  (d) if Railgun comes out low, take out the last of its long shape? (e) then the combo hunt with fly-off on. Still
-  open from K74: Gyro looks the same with its shell on; side plates hide part of the outline; Blacksmith +7.4.
+- **K77. After the second re-measure (2 Dec):** (a) lift Yoyo (the only robot out of order now)? (b) re-run the
+  combo hunt on his PC with fly-off on (epic combos, great fits, giant slayers are still from before next gen)? (c)
+  Gyro still loses to Angler and Whaler almost every time: leave as a hard counter? Still open from K74: Gyro looks
+  the same with its shell on; side plates hide part of the outline (Popcorn, Wrecker); Blacksmith +7.4.
 - **Next-gen arena for Kev (30 Nov).** His words: "give me an arena with latest changes for me to easily check and
   highlight some fights to watch". One page that runs real next-gen fights in the browser (nextgen `612be8a`, files
   9c7c8261): ten picked fights with jump-to-the-moment buttons, and "pick your own":
@@ -230,12 +229,9 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## To do
 
-- **After the re-measure (T80), waiting for Kev's choice of what to fix:** (1) level 4 is barely above level 3 now
-  (56%): raise the level-4 robots (Pogo, Trebuchet, Railgun, Orbiter, Bricklayer lost 6-11 points) or accept; (2)
-  Grandmaster (75% vs the field at level 3) and Pincher (+13) too strong for their level, Gyro (10% vs its own
-  level) and Yoyo too weak; (3) re-run the combo hunt with fly-off on (`combo-hunt.js` needs `flyoff: true` first)
-  so epic combos and great fits are true again; (4) lost-piece costs (`flyoff.js gone`) for the reshaped robots.
-
+- **After the second re-measure (T82):** (1) combo hunt with fly-off on (`combo-hunt.js` needs `flyoff: true`
+  first; then Kev runs `tools\\combo-hunt.cmd`, then apply) so PART_FIT / EPIC / TRIPLE are true again; (2)
+  lost-piece costs (`flyoff.js gone`) for the reshaped and tuned robots; (3) Yoyo, if Kev says so.
 - **After T76 (next gen in the game), in this order:** (1) done in T77 (it was the test); (2) re-measure the matchup table with next gen on, on
   Kev's PC (a `tools\\*.cmd` like the combo hunt), so bookie formula odds and the power map match the fights players
   now see; (3) shapes for the other 25 robots (proposal in `docs/robocus-body-shapes.md`) after Kev's word; (4)
@@ -287,6 +283,15 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 ## In progress
 
 ## Done
+
+- **T82. Second balance re-measure applied** (2 Dec; Kev ran `tools\\rebalance.cmd` again after the tune: 354,816
+  fights in 2 h 31 min; results in `tools/damage-lab/rebalance/kev-2026-12-02/`). New matchup table in the game: BUILD
+  2.1 2026-12-02a, files stamp d3afed43. Checks: fingerprint 470f6923, sync 89a95280, game-sim 2/2, mp-test OK
+  desyncs 0 x3. The tune held on the full run: a level up wins 71 / 64 / 62 / 64% (level 3 -> 4 was 56%); level 4
+  robots all 72-77% vs the field (Pogo 74, Railgun 76, Orbiter 77, Trebuchet 73, Bricklayer 72, Jukebox 77,
+  Rotisserie 75, Lodestone 75); Grandmaster 75 -> 65 (29% a level up); Pincher 57 -> 52; Gyro vs its own level 10 ->
+  25. Left over: Yoyo is the one robot out of order (L2: 39% vs the field, 36% vs its own level, below the level 1
+  average); Scavenger 26% and Gyro 25% vs their own level; Forklift 17% and Corkscrew 14% a level up.
 
 - **T81. Balance tune after the re-measure** (30 Nov, Kev: "1 and 2 yes"; in the game: BUILD 2.1 2026-11-30g, files
   stamp f1f82cbb; next-gen-only levers, switch-off fights unchanged). Vs the field, before -> after (256 fights a

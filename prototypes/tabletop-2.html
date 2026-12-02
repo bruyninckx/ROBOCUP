@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="robocus-files" content="f1f82cbb">
+<meta charset="utf-8"><meta name="robocus-files" content="d3afed43">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ROBOCUS 2.0</title>
 <!-- ROBOCUS 2.0 tabletop (fork of tabletop-prototype.html, 8 Nov 2026): the 1.0 board, phases and cards, with the 2.0
@@ -773,17 +773,17 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
 <canvas id="worldCv"></canvas>
 
 <div id="fightView"></div>
-<script src="../src2/version.js?b=f1f82cbb"></script>
-<script src="../src2/dmath.js?b=f1f82cbb"></script><!-- deterministic maths: before planck (it keeps its own Math.sin/cos/atan2) -->
+<script src="../src2/version.js?b=d3afed43"></script>
+<script src="../src2/dmath.js?b=d3afed43"></script><!-- deterministic maths: before planck (it keeps its own Math.sin/cos/atan2) -->
 <script src="https://cdn.jsdelivr.net/npm/planck@1.4.3/dist/planck.min.js"></script>
 <script>/* jsDelivr failed: try unpkg (same file) */ window.planck || document.write('<script src="https://unpkg.com/planck@1.4.3/dist/planck.min.js"><\/script>');</script>
 <script>/* both CDNs failed (offline, a test sandbox): a local copy in vendor/ if there is one (not in git; see docs/robocus-2.0-sim.md) */ window.planck || document.write('<script src="../vendor/planck-1.4.3.min.js"><\/script>');</script>
-<script src="../src2/engine.js?b=f1f82cbb"></script>
-<script src="../src2/lineup.js?b=f1f82cbb"></script>
-<script src="../src2/matrix.js?b=f1f82cbb"></script><!-- the Lineup Arena matchup table: the bookie's odds for robots as they come -->
-<script src="../src2/repair.js?b=f1f82cbb"></script>
-<script src="../src2/sound.js?b=f1f82cbb"></script><!-- quiet arena and fame sound -->
-<script src="../src2/view.js?b=f1f82cbb"></script>
+<script src="../src2/engine.js?b=d3afed43"></script>
+<script src="../src2/lineup.js?b=d3afed43"></script>
+<script src="../src2/matrix.js?b=d3afed43"></script><!-- the Lineup Arena matchup table: the bookie's odds for robots as they come -->
+<script src="../src2/repair.js?b=d3afed43"></script>
+<script src="../src2/sound.js?b=d3afed43"></script><!-- quiet arena and fame sound -->
+<script src="../src2/view.js?b=d3afed43"></script>
 <script>
 /* ============================================================================
  * 1. FIGHTS (ROBOCUS 2.0): no 1.0 Sim here. Fights run on the 2.0 physics engine (src2/engine.js, window.DamageLab,
@@ -3899,7 +3899,7 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
    * Saved in this browser all the time (last 10 games), and into a folder on disk once you pick one
    * (📝 in the log header; pick ROBOCUS/playtests). Read them with: node tools/playtest-report.js playtests
    * ============================================================================ */
-  const BUILD = 'tabletop 2.1 2026-11-30g balance tune after the re-measure';   // was: tabletop 2.1 2026-11-30f odds and power map re-measured with the new damage and shapes; tabletop 2.1 2026-11-30e the last twelve robots with their own body shape; tabletop 2.1 2026-11-30d thirteen more robots with their own body shape; tabletop 2.1 2026-11-30c next gen is in the game: parts that fly off, damage you can see, eight new body shapes; nextgen 2026-11-30b body shapes; 2026-11-30a damage you can see; nextgen 2026-11-28a parts that fly off; 2026-11-28a joined screens answer faster; 2026-11-22l first-time tips
+  const BUILD = 'tabletop 2.1 2026-12-02a odds and power map re-measured after the balance tune';   // was: tabletop 2.1 2026-11-30g balance tune after the re-measure; tabletop 2.1 2026-11-30f odds and power map re-measured with the new damage and shapes; tabletop 2.1 2026-11-30e the last twelve robots with their own body shape; tabletop 2.1 2026-11-30d thirteen more robots with their own body shape; tabletop 2.1 2026-11-30c next gen is in the game: parts that fly off, damage you can see, eight new body shapes; nextgen 2026-11-30b body shapes; 2026-11-30a damage you can see; nextgen 2026-11-28a parts that fly off; 2026-11-28a joined screens answer faster; 2026-11-22l first-time tips
   const PT = { game: null, dir: null, dirState: 'none', timer: null, lastKey: null, errs: 0, errSeen: {} };
   const ptDiv = document.createElement('div');
   const ptPlain = h => { ptDiv.innerHTML = String(h == null ? '' : h).replace(/<br\s*\/?>/g, ' / '); return ptDiv.textContent; };   // the browser strips the tags (help text in attributes too)
@@ -11909,6 +11909,10 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
       'Grandmaster and Pincher a little weaker with next gen on (they had risen past their level). Gyro\'s shell no longer shakes loose so fast when Yoyo\'s saw or Pincher\'s arms grind on it.',
       'Only fights with next gen on change. The bookie\'s table is a little behind for these nine robots until the next full re-measure.',
     ]],
+    ['2.1, odds and power map re-measured again', '2 Dec 2026', [
+      'The bookie\'s odds, the counter tags and the power map now come from a second run of 354,816 test fights, made after the balance tune. Nothing changes in the fights themselves.',
+      'Level 4 stands clear of level 3 again (it wins 64 of 100; it was 56). Pogo, Railgun, Orbiter, Trebuchet and Bricklayer are back at 72 to 77 of 100 against the field, Grandmaster is down to 65, and Gyro wins 25 of 100 against its own level (it was 10).',
+    ]],
     ['2.1, odds and power map re-measured', '30 Nov 2026', [
       'The bookie\'s odds for two robots as they come, the counter tags and the power map now come from 354,816 new test fights with parts that fly off and the new body shapes (384 fights a pair; the old table had 20). Nothing changes in the fights themselves.',
       'Who moved most against the field: Pincher +13, Grandmaster +12, Mincer +9; Pogo \u221211, Trebuchet \u22129, Scavenger \u22127, Railgun \u22127. Not re-measured yet: epic combos and great fits, and what a lost piece costs.',
@@ -12193,7 +12197,7 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
   requestAnimationFrame(loop);
 })();
 </script>
-<script src="../src2/net.js?b=f1f82cbb"></script>
+<script src="../src2/net.js?b=d3afed43"></script>
 <script>/* tools/stamp.py: show which game files are loaded; a red bar when they don't match this page (old files in the browser's cache) */
 (function () { const want = (document.querySelector('meta[name="robocus-files"]') || {}).content, F = window.ROBOCUS_FILES, ok = F && F.hash === want;
   const s = document.createElement('div'); s.id = 'robocusStamp'; s.title = 'The game files this page runs on (tools/stamp.py)';
