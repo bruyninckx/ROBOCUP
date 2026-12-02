@@ -1,5 +1,18 @@
 # ROBOCUS progress
 
+## 2026-12-02 (worker, T83): last balance and odds work for Friday
+Kev: "OK JUST GO AHEAD FINISH UP FOR THE GAME FRIDAY DO YHOUR BEST". (A) Yoyo was out of order in Kev's run (L2: 39% vs the field,
+36% vs its own level). Why: not its winch cover (+3.5 when it never comes off) nor its drum (the old shape is 6.6 worse); it was weak
+before next gen too. Lever: the next-gen-only power dial `NG_BODY.Yoyo.ngK = 1.12` (switch off unchanged: fingerprint 470f6923, sync
+89a95280). Build box, same seeds: vs the field 41.2 -> 45.3 ± 4.3 (512), own level 32.3 -> 48.4 ± 5.0 (384). Its 48 pairs re-measured
+(new `rebalance.js --with=Yoyo`, 192 fights a pair, 9,216 fights) and merged into the matchup table (`rebalance-apply.js --merge`):
+Yoyo vs the field 39 -> 46.9 ± 1.2, own level 36 -> 47.1 ± 3.5, a level up 24 -> 33; side effect: Gyro vs Yoyo 60 -> 36.
+(B) What a lost piece costs (`src2/repair.js` PIECE_WINS) re-measured for all 33 with next gen on (`flyoff.js gone <robot> 4 --game`,
+128 fights each way); moved most: Jukebox -0.77, Snapjaw +0.75, Scythe -0.63, Buzzkill +0.62, Wrecker -0.57. (C) The combo hunt
+fights as the game does (next gen on, wear on, from BAL_DEFAULT); the options are in its fingerprint, so Kev's old folder is moved
+aside; `tools\combo-hunt.cmd` now gets `main`. Not run on Kev's PC yet (about 2 h at depth 7). Docs: robocus-rebalance.md "Yoyo",
+robocus-flyoff-game.md "Re-measured with next gen on", robocus-combo-hunt.md "The next-gen hunt".
+
 ## 2026-12-02 (worker, T84): host's fighter pick and the note at 1280 x 720
 Kev (21 Nov playtest): as host he "ran out of time picking the fighters (30 s) and on spare or scrap (20 s)"; K63a: long questions cut at 1280 x 720. Branch `claude/t84`, page only (`prototypes/tabletop-2.html`), doc `docs/robocus-2.0.1-screen.md` section T84.
 - Host's own steps: fighters 60 s (`BAL.hostPickMs`), spare or scrap 30 s (`BAL.hostFateMs`). Time-out and Skip keep a half-made pick and fill in only what is missing (`fillPick`; the Skip used to wipe it); the ⌛ line says kept / filled in. While offers to the host are pending its note says so (no dead pick buttons).
