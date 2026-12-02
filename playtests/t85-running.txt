@@ -12,3 +12,4 @@ nextgen-online part 3 OK (robots start next fight without piece, same on 4 scree
 40 AI games 101-139 (+140 to rerun: killed by my 15-min shard timeout): 39/39 finished, 0 stalls, 0 page errors, rounds 11.9 (8-17), pieces lost 12.2/game, repaired 8.4/game, 35 of 1210 fight starts without a piece
 remote.js both (1 game, 10 min, load 12): stopped in round 4 by time, 3 fights, 0 different, 0 stuck, 0 errors
 click-game seeds 26120300, 301: OK
+mp-test seed 11: OK (16.5 min under load 15). click 26120302 OK; 26120303 (chaos): 1 finding: seat 1 not back within 20 s after a reload (load 15, 8 tabs): rerun alone
