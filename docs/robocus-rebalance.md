@@ -133,3 +133,39 @@ PC) is the final word and should follow this merge. Until then the bookie's matc
 not touched by hand) is a little stale for these eight robots. With next gen off nothing changed: fingerprint 470f6923, sync
 89a95280. Railgun is at the low end (72.3; its fully old shape measured 80.9 ± 4.8, so the next step, if Kev's run shows it low,
 is its last bit of stretch).
+
+## Yoyo (T83, 2 Dec 2026)
+
+Kev's second full run (`rebalance/kev-2026-12-02`, 384 fights a pair) showed one robot out of order: Yoyo (L2) won 39% against the
+field, 36% against its own level and 24% a level up, below the level 1 average. Kev: "OK JUST GO AHEAD FINISH UP FOR THE GAME FRIDAY".
+
+### Why (build box, `tune-ng.js field Yoyo`, 256 fights a robot, each against the 32 others, sides swapped; ± about 6)
+
+| variant | vs the field | own level (32) | a level up (48) | winch cover off | paired change |
+|---|---|---|---|---|---|
+| as in the game | 42.2 | 25 | 29 | 52% | - |
+| the winch cover never comes off | 45.7 | 22 | 40 | 0% | +3.5 ± 4.0 |
+| its old (square) shape | 35.5 | 34 | 21 | 59% | -6.6 ± 6.7 |
+| next gen off (the old game) | 42.2 | 28 | 23 | - | +0.0 ± 7.1 |
+
+So neither its piece (+3.5) nor its drum shape (the drum helps it: the old shape is 6.6 worse) is the cause: Yoyo was this weak
+before next gen too (the 21 Nov table had it at 45%; T81 made Gyro's shell stand up to Yoyo's saw, so Gyro went from 23% to 60%
+against it). The fair lever is its power, and only with next gen on: the same next-gen-only power dial Grandmaster and Pincher got
+(`NG_BODY.Yoyo.ngK`, HP and damage x ngK, only with the switch on).
+
+### What changed (next gen only): `NG_BODY.Yoyo.ngK = 1.12`
+
+Build box, the same seeds before and after (95% ranges):
+
+| | before | ngK 1.12 | fights |
+|---|---|---|---|
+| vs the field (each of the 32 others, 16 fights each) | 41.2 ± 4.3 | **45.3 ± 4.3** (paired +4.1 ± 4.8) | 512 |
+| vs its own level (Angler, Gyro, Pincher, Whaler, 96 each) | 32.3 ± 4.7 | **48.4 ± 5.0** (paired +16.1 ± 6.2) | 384 |
+| Angler / Gyro / Pincher / Whaler | 15 / 35 / 50 / 29 | 34 / 64 / 60 / 35 | 96 each |
+| a level up (subset of the field run) | 27 | 35 | 96 |
+| winch cover off | 54% | 58% | |
+
+Tried: ngK 1.10 (field 45.7, +4.5), 1.15 (52.1, +10.9; own level 56 on 64 fights), 1.25 (54.3, +13.1), 1.10 with a bigger winch
+cover pool 120 (46.5 on 256). 1.12 is the smallest step that reaches the targets (about 45-50 vs the field, 42+ vs its own level);
+1.15 would be the next step if Kev's next full run still shows Yoyo low. With next gen off nothing changed: fingerprint 470f6923,
+sync 89a95280. The winch cover still comes off (about half the fights) and is drawn as before.
