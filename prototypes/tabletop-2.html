@@ -106,6 +106,7 @@ body.net-busy, body.net-busy canvas { cursor: progress !important; }
 .prompt-bar.tight > .act, .prompt-bar.tight > select, .prompt-bar.tight > label, .prompt-bar.tight > button { order: -1; }
 .prompt-bar.tight .act { padding-top: 3px; padding-bottom: 3px; }
 .prompt-bar.tight .ivorder { display: none; }
+.prompt-bar.fmt-dup .fmt-wrap { display: none; }   /* T84: a full note in the arena: the pit's banner shows the round's format */
 .prompt-bar::before { content: 'YOUR MOVE'; position: absolute; left: 13px; top: 8px; font: 600 10.5px var(--mono); letter-spacing: 1.5px; }
 .prompt-bar.idle::before { content: 'AT THE TABLE'; }
 .prompt-bar.idle { background: #EFE3B0; }
@@ -665,7 +666,7 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
 #tradeFloor { position: fixed; z-index: 24; display: flex; flex-direction: column; gap: 5px; background: #EFE6D2; border: 2px solid var(--ink); border-radius: 6px; padding: 5px 8px 6px; font: 12px/1.3 var(--sans); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
 #tradeFloor .tf-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 #tradeFloor .tf-title { font: 400 15px var(--stencil); letter-spacing: .04em; white-space: nowrap; }
-#tradeFloor .tf-hint { flex: 1; min-width: 0; color: #6E6457; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tradeFloor .tf-hint { flex: 1; min-width: 0; color: #6E6457; font-size: 11.5px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }   /* T84: two lines (at 1280 x 720 one line was cut with "...") */
 #tradeFloor .tf-body { flex: 1; display: flex; gap: 7px; min-height: 0; }
 #tradeFloor .tf-row { flex: 1; display: flex; gap: 7px; overflow-x: auto; overflow-y: hidden; min-width: 0; padding-bottom: 3px; align-items: stretch; }
 #tradeFloor .tf-empty { align-self: center; color: #6E6457; font-style: italic; padding-left: 4px; }
@@ -2068,7 +2069,7 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
   const fmtAsk = () => { const f = roundFmt(); return f ? 'This round: <b>' + f.icon + ' ' + esc(f.plain ? f.quiet : f.head) + '</b>' + (f.plain ? '' : ' (' + esc(f.sub) + ')') + '.<br>' : ''; };   // T56: in the "make the host a deal?" question
   // the yellow note's headline for it (a plain duel on open floor: nothing)
   const fmtNote = () => { const f = roundFmt(); if (!f || f.plain) return '';
-    return '<span class="fmt-ev">' + f.icon + ' ' + (f.next ? 'NEXT FIGHT' : 'THIS ROUND') + ': ' + esc(f.head) + '</span> <small>' + esc(f.sub) + '</small><br>'; };
+    return '<span class="fmt-wrap"><span class="fmt-ev">' + f.icon + ' ' + (f.next ? 'NEXT FIGHT' : 'THIS ROUND') + ': ' + esc(f.head) + '</span> <small>' + esc(f.sub) + '</small><br></span>'; };   // T84: fmt-wrap (a full note in the arena drops it: the pit's banner says the same)
   // T56: how many test fights the fight's odds rest on, in plain words (F.bk is set by the host in afterChoose and synced in G.fight)
   const bookieTxt = F => { const b = F && F.bk; if (!b) return '';
     const nf = k => k + ' test fight' + (k === 1 ? '' : 's');
@@ -9762,17 +9763,52 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
    * reachable only by scrolling inside the note. A player on a laptop could not end its turn. When the content does not fit,
    * the note goes "tight": the buttons come first, the text gets a little smaller, the turn-order line (it is in the pit
    * too) goes. Measured once per content and size, so it does not flicker. */
+  /* T84 (K63a, 1280 x 720: "Host Moss Gears picks the fighters. This round: ⚔️ Duel · open floor." lost its last line under
+   * "Invite me"): before it goes tight, the note grows down into the "Before we move on" list under it, by what its content needs
+   * and at most what that list can spare (its rows stay whole: the list moves down and gets shorter). Back to its zone when the
+   * content fits again. Only then, if it still does not fit, tight as before. */
+  const NOTE_ROW_MIN = 22, LOG_KEEP = 90;
+  function railMin(wr) {   // the least height the waiting list needs with every row whole
+    if (!wr || !wr.children.length || getComputedStyle(wr).display === 'none') return 0;
+    let h = 15 + 4 + 3 * (wr.children.length - 1);   // padding, border, gaps
+    for (const c of wr.children) {
+      if (c.classList.contains('wr-row')) h += 4 + Math.max(NOTE_ROW_MIN, ...[...c.children].filter(x => x.tagName !== 'I').map(x => x.offsetHeight));
+      else h += c.offsetHeight;
+    }
+    return h;
+  }
   function fitPrompt() {
     const pb = $('#promptBar'); if (!pb) return;
     if (narrowScreen()) { pb.classList.remove('tight'); fitPrompt.key = ''; return; }
-    const key = pb.style.maxHeight + '|' + pb.style.width + '|' + pb.innerHTML;
+    const wr = $('#waitRail'), nh = +pb.dataset.nh || 0, wb = wr && wr.dataset.base ? wr.dataset.base.split(',').map(Number) : null;
+    const key = nh + '|' + pb.style.width + '|' + pb.innerHTML + '|' + (wr ? wr.dataset.k + ':' + wr.innerHTML.length : '');
     if (key === fitPrompt.key) return;
     fitPrompt.key = key;
-    pb.classList.remove('tight');
+    pb.classList.remove('tight', 'fmt-dup');
     pb.classList.toggle('many', pb.querySelectorAll('.act.pick').length > 3);   // T9: 4+ choice buttons go two per row when tight
     const tx = pb.classList.contains('rxmode') && pb.querySelector('.rx-txt');   // T2: the reaction window: the text shrinks first
     const rb = pb.classList.contains('repmode') && pb.querySelector('.rep-btns');   // T22: the repair list: tight before it scrolls
-    if (pb.scrollHeight > pb.clientHeight + 2 || (tx && tx.scrollHeight > tx.clientHeight + 2) || (rb && rb.scrollHeight > rb.clientHeight + 2)) pb.classList.add('tight');
+    const over = () => pb.scrollHeight > pb.clientHeight + 2 || (tx && tx.scrollHeight > tx.clientHeight + 2) || (rb && rb.scrollHeight > rb.clientHeight + 2);
+    if (nh) {   // T84: start from the zone's height, the list in its own place
+      pb.style.maxHeight = pb.style.minHeight = nh + 'px';
+      const lg = $('#logPanel'), lb = lg && lg.dataset.base ? lg.dataset.base.split(',').map(Number) : null;
+      if (wr && wb) { wr.style.top = wb[0] + 'px'; wr.style.height = wb[1] + 'px'; }
+      if (lg && lb) { lg.style.top = lb[0] + 'px'; lg.style.height = lb[1] + 'px'; }
+      if (over() && wr && wb) {
+        const h0 = pb.offsetHeight; pb.style.maxHeight = 'none';
+        const need = pb.offsetHeight - h0 + 4 + (tx ? Math.max(0, tx.scrollHeight - tx.clientHeight) : 0) + (rb ? Math.max(0, rb.scrollHeight - rb.clientHeight) : 0);
+        // room: what the list can spare, then the log under it (it gets shorter, at least LOG_KEEP px: something to read stays)
+        const rs = Math.max(0, wb[1] - railMin(wr) - 2), ls = lg && lb ? Math.max(0, lb[1] - LOG_KEEP) : 0;
+        const d = Math.round(Math.max(0, Math.min(need, rs + ls))), dr = Math.min(d, rs), dl = d - dr;
+        pb.style.maxHeight = pb.style.minHeight = (nh + d) + 'px';
+        if (d > 0) { wr.style.top = (wb[0] + d) + 'px'; wr.style.height = (wb[1] - dr) + 'px'; }
+        if (dl > 0) { lg.style.top = (lb[0] + dl) + 'px'; lg.style.height = (lb[1] - dl) + 'px'; }
+      }
+    }
+    // T84: still too long in the arena (the host's pick with offers, 2 per side, the House Robot): the round's format goes from the
+    // note first; the pit's banner shows it in big letters at the same time
+    if (over() && G && G.phase === 'arena' && pb.querySelector('.fmt-wrap')) pb.classList.add('fmt-dup');
+    if (over()) pb.classList.add('tight');
   }
   /* ---------- HTML zones placed over the canvas: 4 · sticky note, 7 · log, 5 · Stash ---------- */
   const OVL = { key: '' };
@@ -9797,7 +9833,7 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
     }
     const z = cam.zoom, w2s = worldToScreen;
     const N = L.note, LG = L.log, ST = L.stash;
-    if (wr) { const wa = w2s(L.wait.x, L.wait.y), wb = w2s(L.wait.x + L.wait.w, L.wait.y + L.wait.h), wk = [wa.x, wa.y, wb.x, wb.y].map(Math.round).join(','); if (wr.dataset.k !== wk) { wr.dataset.k = wk; Object.assign(wr.style, { left: Math.round(wa.x) + 'px', top: Math.round(wa.y) + 'px', width: Math.round(wb.x - wa.x) + 'px', height: Math.round(wb.y - wa.y) + 'px' }); } }
+    if (wr) { const wa = w2s(L.wait.x, L.wait.y), wb = w2s(L.wait.x + L.wait.w, L.wait.y + L.wait.h), wk = [wa.x, wa.y, wb.x, wb.y].map(Math.round).join(','); if (wr.dataset.k !== wk) { wr.dataset.k = wk; wr.dataset.base = Math.round(wa.y) + ',' + Math.round(wb.y - wa.y); Object.assign(wr.style, { left: Math.round(wa.x) + 'px', top: Math.round(wa.y) + 'px', width: Math.round(wb.x - wa.x) + 'px', height: Math.round(wb.y - wa.y) + 'px' }); } }   // T84: base = its own place (the note may push it down)
     const a = w2s(N.x, N.y), nb = w2s(N.x + N.w, N.y + N.h);
     const la = w2s(LG.x, LG.y), lb = w2s(LG.x + LG.w, LG.y + LG.h);
     const sa = w2s(ST.x, ST.y), sb = w2s(ST.x + ST.w, ST.y + ST.h);
@@ -9805,8 +9841,9 @@ body:has(#rarPanel:not([hidden])) #helpTip { display: none !important; }   /* no
     if (OVL.key === k) return;
     OVL.key = k;
     const nh = Math.round(Math.max(100, Math.min(sh - 4, nb.y) - a.y));   // the note fills its zone: top and bottom in line with the log
-    Object.assign(pb.style, { left: Math.round(a.x) + 'px', top: Math.round(a.y) + 'px', width: Math.round(nb.x - a.x) + 'px', maxHeight: nh + 'px', minHeight: nh + 'px' }); fitPrompt();
+    pb.dataset.nh = nh; Object.assign(pb.style, { left: Math.round(a.x) + 'px', top: Math.round(a.y) + 'px', width: Math.round(nb.x - a.x) + 'px', maxHeight: nh + 'px', minHeight: nh + 'px' }); fitPrompt();
     Object.assign(lg.style, { left: Math.round(la.x) + 'px', top: Math.round(la.y) + 'px', width: Math.round(lb.x - la.x) + 'px', height: Math.round(Math.max(60, Math.min(sh - 6, lb.y) - la.y)) + 'px' });
+    lg.dataset.base = Math.round(la.y) + ',' + Math.round(Math.max(60, Math.min(sh - 6, lb.y) - la.y)); fitPrompt.key = ''; fitPrompt();   // T84: the log's own place (a grown note may push it down)
     // the Stash: under your robots, clear of the hand's tab
     Object.assign(st.style, { left: Math.round(sa.x) + 'px', top: Math.round(sa.y) + 'px', width: Math.round(sb.x - sa.x) + 'px', maxHeight: Math.round(Math.max(40, Math.min(sh - 6, sb.y) - sa.y)) + 'px' });
   }
