@@ -51,8 +51,9 @@ REFRESHED by this run (they read the matchup table, src2/matrix.js):
   - the Lineup Arena's and the Contact Lab's matchup overview (prototypes/lineup-arena.html, contact-lab.html)
 NOT refreshed (separate measurements, still from before next gen):
   - PART_FIT / EPIC / TRIPLE (great and poor fits, epic combos, giant-slayer builds): the combo hunt, tools\\combo-hunt.cmd
-    (tools/damage-lab/combo-hunt.js; it fights with wear but NOT with flyoff today: it needs flyoff: true added before a re-run)
-  - what a lost piece costs (src2/repair.js PIECE_WINS): tools/damage-lab/flyoff.js gone <robot> (docs/robocus-flyoff.md)
+    (tools/damage-lab/combo-hunt.js; since T83 it fights with the game's options: next gen on, wear on)
+  - what a lost piece costs (src2/repair.js PIECE_WINS): tools/damage-lab/flyoff.js gone <robot> 4 --game, then flyoff.js piecewins
+    (docs/robocus-flyoff-game.md; re-measured with next gen on in T83, 2 Dec)
   - what carried damage costs (BODY_COST, DRIVE_LOST, MARK_COST in src2/repair.js): wear-study.js / wear-fit.js / markcost.js
   - the strength model's level and part values (LEVEL, PART, LEG, CHIP in src2/repair.js): parttest.js / chipfit.js
   - arena fits (ARENA_FIT), free-for-all and 2v2 tags (FFA_FIT, TEAM_FIT), style tags and hard hitters: wear-tables.js jobs
