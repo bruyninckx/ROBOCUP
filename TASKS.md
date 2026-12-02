@@ -291,15 +291,21 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
   piece costs (PIECE_WINS) for the reshaped and tuned robots; make the combo hunt fight with fly-off on; refresh the
   matchup table for Yoyo's pairs here (slice + `--merge`). Decided for Kev: Gyro vs Angler / Whaler stays a hard
   counter; Blacksmith +7.4 stays; Gyro's shell look stays.
-- **T84. Two playtest pains in the game page (2 Dec, worker running).** (1) The host's fighter pick timed out at 30 s
-  in three of Kev's games and wiped a half-made pick: 60 s, and a timeout keeps what was already picked. (2) At
-  1280 x 720 long questions in the yellow note are cut under its buttons (K63a): the whole question must be readable.
 - **T85. Ready for Friday: the full sweep on the final build (Thursday, after T83 and T84).** Everything T64 ran,
   again, on next gen: 40 AI games, online bot games with drops and rejoins, every single-situation script, layout at
   1280 x 720 and 1920 x 1080, click games, the two-PC tool on one box; fix what breaks (tests or game), update
   `docs/robocus-playtest-ready.md`, the friends' note and the two-PC checklist; GO / NOT YET.
 
 ## Done
+
+- **T84. Two playtest pains** (2 Dec; in the game: BUILD 2.1 2026-12-02b, files stamp unchanged d3afed43: only the
+  page changed). (1) Host's fighter pick 60 s, spare or scrap 30 s. What really wiped a half-made pick was the
+  host's Skip / a seat handed to the AI (it invited the two teams with most fame), and pick buttons that did nothing
+  while offers to the host were pending: time-out and Skip now keep the pick and fill in only the missing teams; the
+  note has no dead buttons. (2) The yellow note grows down when a question needs it: at 1280 x 720, 28 of 36
+  questions were cut (1,248 px hidden), now 0; the floor hint wraps. New tests `host-pick.js`, `note-fit.js`. My
+  checks: fingerprint 470f6923, game-sim 2/2, mp-test OK desyncs 0 x3, both new tests OK. Left for after Friday:
+  long labels on two-per-row answer buttons still end in "..." (full text on hover); stand-in pick stays 30 s.
 
 - **T82. Second balance re-measure applied** (2 Dec; Kev ran `tools\\rebalance.cmd` again after the tune: 354,816
   fights in 2 h 31 min; results in `tools/damage-lab/rebalance/kev-2026-12-02/`). New matchup table in the game: BUILD
