@@ -1,6 +1,32 @@
-# ROBOCUS 2.0: the two-PC online test (15 Nov 2026; brought up to date 22 Nov 2026, T64, and 30 Nov 2026, T77)
+# ROBOCUS 2.0: the two-PC online test (15 Nov 2026; brought up to date 22 Nov 2026, T64, 30 Nov 2026, T77, and 2 Dec 2026, T85)
 
 Tool: `tools/mp-scenario/remote.js` (`tools\remote-host.cmd`, `tools\remote-join.cmd`, `tools\remote-setup.cmd`). Latest commit b1c210b.
+
+## Thursday 3 Dec: ten minutes on two PCs before Friday (T85)
+
+Everything below was tested in tabs of one browser on one box (T85, `docs/robocus-playtest-ready.md`). These steps are the
+things only two real PCs on two networks can show. Main PC hosts (`play-latest online`), the second PC (or a laptop on your phone's
+hotspot: another network, like a friend's) joins with the invite link. Check both show `files 98915133` bottom left (or the stamp in
+the orchestrator's last report). Total: about ten minutes; you can stop after round 2.
+
+1. **Get in (1 min).** Host a game first, then open the link on the second PC. Join, I'm ready, Start. Note the 📶 number in the
+   second PC's 🌐 badge (under 100 ms good, over 200 you feel it).
+2. **A fight on both screens (2 min).** Watch one fight on both PCs side by side. When a piece flies off, it should happen on both
+   screens within a moment, and the fight should end the same way. After it: the same red "… LOST" tag on the robot's card on both.
+3. **Clicks feel quick (1 min).** On the second PC click a few buttons (bids, Done): each looks pressed for a moment, then
+   answers. Note if any stays pressed for seconds.
+4. **Repair a lost piece on the second PC (2 min).** In Upkeep, on the second PC, click the red zone (⚔ ... LOST) or the line in
+   the note. The piece should be back on the card on both PCs, and the next fight should show it.
+5. **Drop and come back (2 min).** On the second PC, during a fight or Upkeep, close the tab, wait 10 s, open the invite link,
+   same name. The host shows "⏸ Game paused, waiting for ..." while it is away; it comes back to the same place (allow up to 30 s).
+   Then switch the second PC's Wi-Fi off for 20 s and on again: note what each screen says and whether it comes back by itself.
+6. **The host reload (2 min, optional).** On the host press F5 and say yes to "Leave site?". Host a game again, ↩ Resume the last
+   game; the second PC opens the link with the same name. The game is back at the start of that round, lost pieces and damage
+   as they were.
+7. **Send back:** the host's 📝 ⬇️ Download this game, and a line on Discord for anything odd (with a screenshot showing the stamp).
+
+If steps 1-5 work: GO for Friday. If the second PC can't get in at all (step 1), that is the one thing that would stop Friday:
+tell the orchestrator straight away with the message it showed.
 
 ## For Kev, 22 Nov: two ways to use two PCs
 

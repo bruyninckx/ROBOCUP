@@ -1,5 +1,16 @@
 # ROBOCUS progress
 
+## 2026-12-02 (worker, T85): ready for Friday, the full sweep on the final build
+Kev: "OK JUST GO AHEAD FINISH UP FOR THE GAME FRIDAY DO YHOUR BEST". The T64 sweep again on BUILD "tabletop 2.1 2026-12-02c", files
+98915133, plus next gen on host and joined screens. **GO** (Kev's Thursday two-PC ten minutes is the last condition). All checks OK:
+sync 89a95280, fingerprint 470f6923, game-sim 2/2, 40 AI games (0 stalls / errors, 12.6 pieces lost and 8.8 repaired a game),
+mp-test seeds 11-15 and chaos 5 / 21 (0 desyncs), the 1.0 page, every single-situation script, first-minute, note-fit (0 of 36 cut),
+6 click games (one reload >20 s under load 15, OK alone: flaky), remote.js both. New tests: `tools/mp-scenario/nextgen-online.js`
+(piece off at the same fight time on 4 screens, LOST tag, start without the piece, rejoin mid-fight and mid-Upkeep, repair from a
+joined screen, save in a new room), `tip-piece.js` (13th tip), `tools/perf-fight.js` (32 fps one tab / 22-25 two tabs at 1920 x 1080
+on this GPU-less box; drawing 1.7 ms a frame). Bookie: time budget unchanged, about 6% fewer test fights with next gen. No game file
+changed. Docs: robocus-playtest-ready.md (rewritten), playtest-kit.md Part 1, robocus-two-pc-test.md (Thursday ten minutes).
+
 ## 2026-12-02 (worker, T83): last balance and odds work for Friday
 Kev: "OK JUST GO AHEAD FINISH UP FOR THE GAME FRIDAY DO YHOUR BEST". (A) Yoyo was out of order in Kev's run (L2: 39% vs the field,
 36% vs its own level). Why: not its winch cover (+3.5 when it never comes off) nor its drum (the old shape is 6.6 worse); it was weak
