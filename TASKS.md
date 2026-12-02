@@ -5,10 +5,10 @@ each list. A task is done when it is on `main` (commit and files stamp in the Do
 
 ## Waiting for Kev
 
-- **K77. After the second re-measure (2 Dec):** (a) lift Yoyo (the only robot out of order now)? (b) re-run the
-  combo hunt on his PC with fly-off on (epic combos, great fits, giant slayers are still from before next gen)? (c)
-  Gyro still loses to Angler and Whaler almost every time: leave as a hard counter? Still open from K74: Gyro looks
-  the same with its shell on; side plates hide part of the outline (Popcorn, Wrecker); Blacksmith +7.4.
+- **K78. Before / after Friday (2 Dec):** (a) the combo hunt (`tools\\combo-hunt.cmd`, Enter at the hours question,
+  about 2 h): if Kev runs it by Thursday midday it is applied before the freeze, otherwise after Friday; (b) after
+  Friday: Gyro vs its own level (about 19%: loses to Angler, Whaler, Pincher and now Yoyo); long labels on
+  two-per-row answer buttons; stand-in pick 30 s; side plates hiding part of some outlines.
 - **Next-gen arena for Kev (30 Nov).** His words: "give me an arena with latest changes for me to easily check and
   highlight some fights to watch". One page that runs real next-gen fights in the browser (nextgen `612be8a`, files
   9c7c8261): ten picked fights with jump-to-the-moment buttons, and "pick your own":
@@ -286,17 +286,21 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
   Friday 4 Dec. The orchestrator decides the open points with the safest choice and says which. Order: T83 and T84
   now (in parallel, different files), then T85 (the readiness sweep on the final build) on Thursday, then a FREEZE:
   nothing is pushed to `main` after the sweep passes, and nothing at all on Friday.
-- **T83. Last balance and odds work (2 Dec, worker running).** Yoyo is the one robot out of order (L2: 39% vs the
-  field, 36% vs its own level): lift it with next-gen-only levers to about 45-50% vs the field; re-measure what a lost
-  piece costs (PIECE_WINS) for the reshaped and tuned robots; make the combo hunt fight with fly-off on; refresh the
-  matchup table for Yoyo's pairs here (slice + `--merge`). Decided for Kev: Gyro vs Angler / Whaler stays a hard
-  counter; Blacksmith +7.4 stays; Gyro's shell look stays.
 - **T85. Ready for Friday: the full sweep on the final build (Thursday, after T83 and T84).** Everything T64 ran,
   again, on next gen: 40 AI games, online bot games with drops and rejoins, every single-situation script, layout at
   1280 x 720 and 1920 x 1080, click games, the two-PC tool on one box; fix what breaks (tests or game), update
   `docs/robocus-playtest-ready.md`, the friends' note and the two-PC checklist; GO / NOT YET.
 
 ## Done
+
+- **T83. Last balance and odds work before Friday** (2 Dec; in the game: BUILD 2.1 2026-12-02c, files stamp
+  98915133). (A) Yoyo: it was weak before next gen too (not its piece or shape); next-gen-only power dial 1.12; its
+  48 pairs re-measured here (192 fights a pair, `rebalance.js --with=Yoyo`, merged into the table): vs the field 39
+  -> 47%, own level 36 -> 47%, a level up 24 -> 33%. Side effect: Gyro vs Yoyo 60 -> 36%, so Gyro vs its own level is
+  about 19% again. (B) PIECE_WINS (what a lost piece costs in the odds) re-measured for all 33 with next gen on (128
+  fights each way). (C) `combo-hunt.js` fights as the game does (next gen on); old results folder is set aside by
+  fingerprint; `tools\\combo-hunt.cmd` about 2 h on Kev's PC; proved on a slice; NOT run in full, PART_FIT / EPIC /
+  TRIPLE unchanged. My checks: fingerprint 470f6923, sync 89a95280, game-sim 2/2, mp-test OK desyncs 0 x3.
 
 - **T84. Two playtest pains** (2 Dec; in the game: BUILD 2.1 2026-12-02b, files stamp unchanged d3afed43: only the
   page changed). (1) Host's fighter pick 60 s, spare or scrap 30 s. What really wiped a half-made pick was the
