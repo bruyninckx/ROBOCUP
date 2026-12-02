@@ -2,7 +2,10 @@
 // docs/robocus-rebalance.md says what it does, how long it takes and what to send back.
 //
 //   node tools/damage-lab/rebalance.js [--fights=384] [--workers=N] [--out=rebalance-results] [--robots=A,B,..]
-//                                      [--arenas=open,saws,killbox,cage,ice] [--pack] [--plan]
+//                                      [--arenas=open,saws,killbox,cage,ice] [--with=A,B,..] [--pack] [--plan]
+// --with (T83, a slice for Claude): only the pairs that include one of these robots (against all the others: open floor every pair,
+// the arenas its same-level pairs). Seeds are the full run's, so a pair's fights are the ones a full run would fight. Put into the
+// game with rebalance-apply.js --merge (a --with run is never the whole table).
 //
 // Fights the whole matchup table again with the fight options exactly as the game passes them today (read from
 // prototypes/tabletop-2.html: BAL_DEFAULT: flyoff, wear, levelBoost), with the engine and lineup the game loads (src2/engine.js,
@@ -88,9 +91,10 @@ if (state.fp && state.fp !== FP) {
 // a restart keeps the plan of the first start (robots, arenas, fights a pair) unless they are given again
 const SUBJ = opt('robots') ? String(opt('robots')).split(',').filter(n => ALL[n]) : state.robots || NAMES.slice();
 const ARENAS = opt('arenas') ? String(opt('arenas')).split(',').filter(a => ARENAS_ALL.includes(a)) : state.arenas || ARENAS_ALL.slice();
+const WITH = opt('with') ? String(opt('with')).split(',').filter(n => ALL[n]) : state.with || null;
 const NF = Math.ceil((+opt('fights', state.fights || 384)) / BLOCK) * BLOCK;
-if (state.robots && (state.robots.join() !== SUBJ.join() || state.arenas.join() !== ARENAS.join())) console.log('(another set of robots or arenas than the earlier start: the fights on file that fit are kept)');
-Object.assign(state, { fp: FP, stamp: stampOf(), game: G, robots: SUBJ, arenas: ARENAS, fights: NF, block: BLOCK, started: state.started || new Date().toISOString() });
+if (state.robots && (state.robots.join() !== SUBJ.join() || state.arenas.join() !== ARENAS.join() || (state.with || []).join() !== (WITH || []).join())) console.log('(another set of robots or arenas than the earlier start: the fights on file that fit are kept)');
+Object.assign(state, { fp: FP, stamp: stampOf(), game: G, robots: SUBJ, arenas: ARENAS, with: WITH, fights: NF, block: BLOCK, started: state.started || new Date().toISOString() });
 const saveState = () => fs.writeFileSync(STATE_F, JSON.stringify(state, null, 1));
 saveState();
 
@@ -98,6 +102,7 @@ saveState();
 const PAIRS = [];   // [arena, a, b]  (a before b in the lineup's order, like the table's keys)
 for (const ar of ARENAS) for (let i = 0; i < SUBJ.length; i++) for (let j = i + 1; j < SUBJ.length; j++) {
   const [a, b] = NAMES.indexOf(SUBJ[i]) < NAMES.indexOf(SUBJ[j]) ? [SUBJ[i], SUBJ[j]] : [SUBJ[j], SUBJ[i]];
+  if (WITH && !WITH.includes(a) && !WITH.includes(b)) continue;   // --with: only pairs that include one of these
   if (ar === 'open' || lv(a) === lv(b)) PAIRS.push([ar, a, b]);
 }
 const NB = NF / BLOCK, UNITS = [];
@@ -118,7 +123,7 @@ const coreEq = w => { const phys = Math.max(1, NCPU / 2); return w <= phys ? w :
 const fmt = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')} min` : m ? `${m} min` : `${s} s`; };
 const guess = todo.length * BLOCK / (BOX_RATE * PC_CORE * coreEq(NW));
 console.log(`ROBOCUS balance re-measure. Files ${state.stamp}, engine+robots ${FP}. Fights as the game has them: parts that fly off ${G.flyoff ? 'ON' : 'off'}, wear ${G.wear ? 'on' : 'off'}${G.levelBoost ? ', level boost ' + G.levelBoost : ''}.`);
-console.log(`${SUBJ.length} robots, ${PAIRS.length} pairs (${ARENAS.map(a => a + ' ' + PAIRS.filter(p => p[0] === a).length).join(', ')}), ${NF} fights a pair: ${TOTAL.toLocaleString('en')} fights.`);
+console.log(`${SUBJ.length} robots${WITH ? ' (only pairs with ' + WITH.join(', ') + ')' : ''}, ${PAIRS.length} pairs (${ARENAS.map(a => a + ' ' + PAIRS.filter(p => p[0] === a).length).join(', ')}), ${NF} fights a pair: ${TOTAL.toLocaleString('en')} fights.`);
 if (onFile) console.log(`Going on from an earlier start: ${onFile.toLocaleString('en')} fights on file, ${(todo.length * BLOCK).toLocaleString('en')} to go.`);
 if (todo.length) console.log(`Estimate before measuring: about ${fmt(guess)} on ${NW} workers (an ESTIMATE from the build box's speed, ${PC_CORE}x a core; after a minute the line below shows the time left at the speed measured here).`);
 
@@ -166,7 +171,7 @@ function pack(complete) {
   let rev = ''; try { rev = require('child_process').execFileSync('git', ['log', '-1', '--format=%h %cd', '--date=iso'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* no git: fine */ }
   let old = null; try { old = JSON.parse(fs.readFileSync(path.join(__dirname, 'matrix-data.json'), 'utf8')); } catch (e) { /* none */ }
   const meta = { tool: 'T79 rebalance.js', made: new Date().toISOString(), complete, fp: FP, stamp: state.stamp, rev, game: G, robots: SUBJ, levels: Object.fromEntries(SUBJ.map(n => [n, lv(n)])),
-    arenas: ARENAS, fightsAPair: NF, block: BLOCK, pairs: PAIRS.length, fights: [...DONE.values()].length * BLOCK, total: TOTAL,
+    arenas: ARENAS, with: WITH, fightsAPair: NF, block: BLOCK, pairs: PAIRS.length, fights: [...DONE.values()].length * BLOCK, total: TOTAL,
     speed: ran ? { fightsASecond: +(ran / Math.max(1, el)).toFixed(2), workers: NW, cpus: NCPU, cpu: (os.cpus()[0] || {}).model || '?', seconds: Math.round(el) } : state.speed || null,
     started: state.started, node: process.version, platform: process.platform };
   if (ran) { state.speed = meta.speed; saveState(); }

@@ -26,8 +26,8 @@ function gameOptions() {
 const FP = crypto.createHash('md5').update(['dmath.js', 'engine.js', 'lineup.js'].map(f => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n')).update(JSON.stringify(gameOptions())).digest('hex').slice(0, 8);
 if (FP !== M.fp) { const m = `the run fought with engine+robots ${M.fp}, ${ROOT} has ${FP} (the engine, the robots or the game's fight options changed since)`; if (!flag('force')) die(m + '. Run it again, or --force.'); console.log('WARNING: ' + m); }
 const LU = require(path.join(SRC, 'lineup.js')), NAMES = Object.keys(Object.assign({}, LU.ROBOTS, LU.ROBOTS4));
-const full = M.complete && NAMES.every(n => M.robots.includes(n)) && ['open', 'saws', 'killbox', 'cage', 'ice'].every(a => M.arenas.includes(a));
-if (!full && !flag('merge')) die(`the run is ${M.complete ? '' : 'not complete and '}${NAMES.every(n => M.robots.includes(n)) ? '' : 'not every robot (' + M.robots.length + ' of ' + NAMES.length + ') and '}not the whole table: use --merge to replace only its pairs.`);
+const full = M.complete && !(M.with && M.with.length) && NAMES.every(n => M.robots.includes(n)) && ['open', 'saws', 'killbox', 'cage', 'ice'].every(a => M.arenas.includes(a));
+if (!full && !flag('merge')) die(`the run is ${M.with && M.with.length ? 'a slice (only pairs with ' + M.with.join(', ') + ') and ' : ''}${M.complete ? '' : 'not complete and '}${NAMES.every(n => M.robots.includes(n)) ? '' : 'not every robot (' + M.robots.length + ' of ' + NAMES.length + ') and '}not the whole table: use --merge to replace only its pairs.`);
 
 const F = path.join(DL, 'matrix-data.json'), OLD = fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, 'utf8')) : { arenas: {} };
 const how = { tool: 'T79 rebalance.js', run: M.made, fights: M.fights, fightsAPair: M.fightsAPair, fp: M.fp, stamp: M.stamp, flyoff: M.game.flyoff, wear: M.game.wear, merged: !full };
