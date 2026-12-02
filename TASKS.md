@@ -5,6 +5,9 @@ each list. A task is done when it is on `main` (commit and files stamp in the Do
 
 ## Waiting for Kev
 
+- **K79. Thursday 3 Dec, ten minutes on two PCs (the last condition for GO):** did steps 1-5 pass with files 98915133
+  on both PCs? And is it OK that the friends' note says to wait 30 s before reopening the link after a drop?
+
 - **K78. Before / after Friday (2 Dec):** (a) the combo hunt (`tools\\combo-hunt.cmd`, Enter at the hours question,
   about 2 h): if Kev runs it by Thursday midday it is applied before the freeze, otherwise after Friday; (b) after
   Friday: Gyro vs its own level (about 19%: loses to Angler, Whaler, Pincher and now Yoyo); long labels on
@@ -282,14 +285,9 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
 
 ## In progress
 
-- **FRIDAY PLAN (2 Dec). Kev: "OK JUST GO AHEAD FINISH UP FOR THE GAME FRIDAY DO YHOUR BEST".** The friends' game is
-  Friday 4 Dec. The orchestrator decides the open points with the safest choice and says which. Order: T83 and T84
-  now (in parallel, different files), then T85 (the readiness sweep on the final build) on Thursday, then a FREEZE:
-  nothing is pushed to `main` after the sweep passes, and nothing at all on Friday.
-- **T85. Ready for Friday: the full sweep on the final build (Thursday, after T83 and T84).** Everything T64 ran,
-  again, on next gen: 40 AI games, online bot games with drops and rejoins, every single-situation script, layout at
-  1280 x 720 and 1920 x 1080, click games, the two-PC tool on one box; fix what breaks (tests or game), update
-  `docs/robocus-playtest-ready.md`, the friends' note and the two-PC checklist; GO / NOT YET.
+- **FREEZE until after Friday 4 Dec.** `main` stays as it is (BUILD 2.1 2026-12-02c, files 98915133) until the friends'
+  game is over: nothing that changes a game file is merged or pushed. Only exception: a fix for something Kev's Thursday
+  two-PC check breaks, with the full checks again. Fallback on the night: the host sets `BAL.flyoff` to false.
 
 ## Done
 
@@ -301,6 +299,15 @@ Questions only Kev can answer. The orchestrator collects them here and asks in o
   fights each way). (C) `combo-hunt.js` fights as the game does (next gen on); old results folder is set aside by
   fingerprint; `tools\\combo-hunt.cmd` about 2 h on Kev's PC; proved on a slice; NOT run in full, PART_FIT / EPIC /
   TRIPLE unchanged. My checks: fingerprint 470f6923, sync 89a95280, game-sim 2/2, mp-test OK desyncs 0 x3.
+
+- **T85. Ready for Friday: the full sweep** (2 Dec; merged, tests and docs only, no game file changed: BUILD 2.1
+  2026-12-02c, files stamp 98915133). Verdict: **GO**, on the condition that Kev's ten-minute two-PC check on Thursday
+  passes (`docs/robocus-two-pc-test.md`, "Thursday 3 Dec"). 40/40 AI games, 5 + 2 chaos online bot games with 0 desyncs,
+  6 click games (one flaky under load, OK alone), 25 single-situation scripts, next gen the same on host and joined
+  screens (new `tools/mp-scenario/nextgen-online.js`, `tip-piece.js`, `tools/perf-fight.js`). Not shown here: two real
+  PCs with next gen, Firefox/Safari, fps on a real laptop. Results: `docs/robocus-playtest-ready.md`. Orchestrator
+  checks after merge: 470f6923, sync 89a95280, game-sim 2/2, mp-test OK 0 desyncs. After Friday: red tags cut short on
+  small rival tickets at 1280, fight call-outs stacking, misleading message when joining before the host opens the room.
 
 - **T84. Two playtest pains** (2 Dec; in the game: BUILD 2.1 2026-12-02b, files stamp unchanged d3afed43: only the
   page changed). (1) Host's fighter pick 60 s, spare or scrap 30 s. What really wiped a half-made pick was the
