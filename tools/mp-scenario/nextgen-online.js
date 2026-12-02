@@ -170,6 +170,9 @@ async function part2() {
     const hh = D.hitRegions.slice().reverse().find(x => x.kind === 'zone_fix' && String(x.robot.id) === id && (!z || x.zone === z.key)); return hh ? D.worldToScreen(hh.x + hh.w / 2, hh.y + hh.h / 2) : null; }, id);
     if (!pt) return 'no FIX'; await cp.mouse.click(pt.x, pt.y); return 'clicked'; };
   const team = p => p.evaluate(c => { const t = window.ROBOCUS_DEBUG.G.teams[c]; return { cr: t.credits, free: t.rep && t.rep.free, crew: (t.crew || []).filter(x => !x.used && !x.exh).length, fo: t.robots.map(r => (r.wear && r.wear.fo) || 0) }; }, c);
+  // T70's pressed look on a joined screen: a board click gets a spinning ring, a button looks pressed (net-wait) until the host answers
+  await cp.evaluate(() => { window.__press = { ring: 0, btn: 0 }; new MutationObserver(ms => { for (const m of ms) { for (const n of m.addedNodes || []) if (n.classList && n.classList.contains('net-ring')) window.__press.ring++;
+    if (m.type === 'attributes' && m.target.classList && m.target.classList.contains('net-wait')) window.__press.btn++; } }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); });
   for (const [k, id] of ids.entries()) {
     if (k === 1) await host.evaluate(c => { const t = window.ROBOCUS_DEBUG.G.teams[c]; t.rep = Object.assign({}, t.rep, { free: 0 }); window.ROBOCUS_DEBUG.updateHud(); }, c);
     await sleep(1200);
@@ -181,6 +184,10 @@ async function part2() {
     want(R.every(x => same(x, R[0])), 'repair ' + (k + 1) + ': every screen sees the piece back');
     await cp.screenshot({ path: path.join(OUT, 'ng-up-repaired' + (k + 1) + '.png') });
   }
+  { const bt = await cp.$('#promptBar button:has-text("Done")'); if (bt) await bt.click(); await sleep(1500);
+    const pr = await cp.evaluate(() => window.__press), lat = await cp.evaluate(() => (document.getElementById('netBadge') || {}).textContent || '');
+    say('  joined screen: spinning rings on board clicks ' + pr.ring + ', pressed buttons ' + pr.btn + ', badge "' + lat.trim() + '"');
+    want(pr.ring > 0 && pr.btn > 0, 'the pressed look on the joined screen (ring on a board click, pressed Done button)'); want(/\d+\s*ms/.test(lat), 'the link-delay number in the joined screen badge'); }
   if (errs.length) bad.push('part 2: ' + errs.length + ' page errors: ' + errs.slice(0, 3).join(' | '));
   await b.close();
 }
