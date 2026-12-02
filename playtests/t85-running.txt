@@ -1,0 +1,10 @@
+T85 running results (BUILD tabletop 2.1 2026-12-02c, files 98915133, main 9bcd25d). Box: 2 cores, load 2-4.
+sync-check            OK  TOTAL CODE 89a95280
+l4-regress            OK  470f6923
+game-sim check        OK  2/2 finished, 0 page errors (rounds 11, 11; pieces lost 14, repaired 6 in 11 fights)
+serve-check           OK
+serve-port-check      OK
+fight-engines 300     OK  same twice in Chromium (Firefox/WebKit not installed)
+nextgen-online (new)  part 1 OK (piece off on 4 screens same fight time, wall skew 199-252 ms; LOST tag on all 4; save in new room: wear, levels, shapes same)
+                      part 2 OK (Upkeep: tags on 4 screens; joined click FIX free action / 2 Cr; rejoin mid-Upkeep same)
+                      part 3 (start without piece + rejoin mid-fight): running

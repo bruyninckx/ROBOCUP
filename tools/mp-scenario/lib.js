@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 exports.setup = async (seed, until, o = {}) => {
   const b = await require('./launch.js')(require('playwright'));
-  const ctx = await b.newContext({ viewport: { width: 1500, height: 900 } });
+  const ctx = await b.newContext({ viewport: o.vp || { width: 1500, height: 900 } });   // o.vp: another screen size (T85: 1280 x 720)
   const errs = [];
   const PLK = require('../planck-local.js'), PL = PLK.find(); await PLK.route(ctx, PL);   // a local planck when there is one (PLANCK=, node_modules, vendor/)
   const base = require('url').pathToFileURL(require('path').resolve('prototypes/tabletop-2.html')).href + '?net=local&room=S' + seed + '&bot=1' + (o.watch ? '&watch=1' : '');   // watch: fights run in real time on every screen
@@ -33,7 +33,7 @@ exports.setup = async (seed, until, o = {}) => {
     await host.waitForTimeout(100);
   }
   const seatOf = {}; for (const p of all) seatOf[await p.evaluate(() => window.ROBOCUS_GAME.HS)] = p;
-  return { b, host, cl, all, errs, seatOf };
+  return { b, ctx, base, host, cl, all, errs, seatOf };
 };
 // the open question or deal panel on a screen, as text ('-' = none)
 // (T2, 17 Nov: the reaction window is drawn in the note, #promptBar.rxmode, while it is open on that screen)
